@@ -1,10 +1,28 @@
 package com.ambilight.tv
 
+import kotlin.math.pow
 import kotlin.math.roundToInt
 
 internal data class CalibratedRgb(val red: Int, val green: Int, val blue: Int)
 
+/**
+ * Correction couleur écran → commande RGB Shelly.
+ *
+ * Principe : une couleur écran, en lumière linéaire et normalisée par son maximum,
+ * se décompose exactement en blanc + couleur pure :
+ *     c / max = (1 − s) · blanc + s · pure,   avec s = (max − min) / max.
+ * La commande Shelly est obtenue en mélangeant de la même façon la réponse « blanc »
+ * mesurée et la réponse chromatique interpolée par teinte entre les 12 points relevés.
+ * La saturation et la teinte sont calculées en lumière linéaire (et non sur les valeurs
+ * sRGB, qui sous-estiment la saturation des couleurs intermédiaires).
+ */
 internal object ShellyColorCalibration {
+    /**
+     * Gain appliqué à la saturation linéaire avant mélange (1,0 = fidèle ; 1,2 rend
+     * l'ampoule plus colorée sur les images ternes ; limité à 1).
+     */
+    private const val SATURATION_GAIN = 1.0f
+
     // Warm white point previously supplied by the user.
     private val whiteResponse = CalibratedRgb(255, 140, 40)
 
@@ -12,8 +30,11 @@ internal object ShellyColorCalibration {
         val screenColor: CalibratedRgb,
         val shellyColor: CalibratedRgb
     ) {
-        val screenHue: Float
-            get() = hueDegrees(screenColor)
+        val screenHue: Float = linearHueDegrees(
+            screenColor.red,
+            screenColor.green,
+            screenColor.blue
+        )
     }
 
     private val colorResponse = listOf(
@@ -40,9 +61,14 @@ internal object ShellyColorCalibration {
         val maximum = maxOf(input.red, input.green, input.blue)
         if (maximum == 0) return CalibratedRgb(0, 0, 0)
 
-        val minimum = minOf(input.red, input.green, input.blue)
-        val saturation = (maximum - minimum) / maximum.toFloat()
-        val hue = hueDegrees(input)
+        val linearRed = srgbToLinear(input.red)
+        val linearGreen = srgbToLinear(input.green)
+        val linearBlue = srgbToLinear(input.blue)
+        val linearMaximum = maxOf(linearRed, linearGreen, linearBlue)
+        val linearMinimum = minOf(linearRed, linearGreen, linearBlue)
+        val saturation = ((linearMaximum - linearMinimum) / linearMaximum * SATURATION_GAIN)
+            .coerceIn(0f, 1f)
+        val hue = linearHueDegrees(input.red, input.green, input.blue)
         val chromaticResponse = responseForHue(hue)
 
         return CalibratedRgb(
@@ -73,19 +99,28 @@ internal object ShellyColorCalibration {
         return colorResponse.first().shellyColor
     }
 
-    private fun hueDegrees(color: CalibratedRgb): Float {
-        val maximum = maxOf(color.red, color.green, color.blue)
-        val minimum = minOf(color.red, color.green, color.blue)
+    /** Teinte (0-360°) calculée sur les valeurs en lumière linéaire. */
+    private fun linearHueDegrees(red: Int, green: Int, blue: Int): Float {
+        val r = srgbToLinear(red)
+        val g = srgbToLinear(green)
+        val b = srgbToLinear(blue)
+        val maximum = maxOf(r, g, b)
+        val minimum = minOf(r, g, b)
         val delta = maximum - minimum
-        if (delta == 0) return 0f
+        if (delta <= 0f) return 0f
 
         val hue = when (maximum) {
-            color.red -> 60.0 * (((color.green - color.blue).toDouble() / delta) % 6.0)
-            color.green -> 60.0 * ((color.blue - color.red).toDouble() / delta + 2.0)
-            else -> 60.0 * ((color.red - color.green).toDouble() / delta + 4.0)
+            r -> 60.0 * (((g - b).toDouble() / delta) % 6.0)
+            g -> 60.0 * ((b - r).toDouble() / delta + 2.0)
+            else -> 60.0 * ((r - g).toDouble() / delta + 4.0)
         }
         val normalized = hue.toFloat() % 360f
         return if (normalized < 0f) normalized + 360f else normalized
+    }
+
+    private fun srgbToLinear(value: Int): Float {
+        val v = value.coerceIn(0, 255) / 255.0
+        return (if (v <= 0.04045) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)).toFloat()
     }
 
     private fun blend(from: Int, to: Int, amount: Float): Int =

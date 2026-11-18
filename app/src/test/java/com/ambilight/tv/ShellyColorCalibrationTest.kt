@@ -51,13 +51,24 @@ class ShellyColorCalibrationTest {
 
     @Test
     fun blendsPartiallySaturatedColorsWithTheMeasuredWhite() {
+        // En lumière linéaire, 64/255 ne vaut que 5 % : ces couleurs sont saturées à
+        // 95 % (et non 75 % comme le laissaient croire les valeurs sRGB).
         assertEquals(
-            CalibratedRgb(255, 43, 10),
+            CalibratedRgb(255, 17, 2),
             ShellyColorCalibration.correct(255, 64, 64)
         )
         assertEquals(
-            CalibratedRgb(255, 125, 10),
+            CalibratedRgb(255, 121, 2),
             ShellyColorCalibration.correct(255, 255, 64)
         )
+    }
+
+    @Test
+    fun paleColorsStayPaleButKeepTheirHue() {
+        // Rose pâle : saturation linéaire ≈ 78 %, à mi-chemin entre blanc chaud et rouge.
+        val pink = ShellyColorCalibration.correct(255, 128, 128)
+        assertEquals(255, pink.red)
+        assertEquals(true, pink.green in 30..50)
+        assertEquals(true, pink.blue in 5..15)
     }
 }

@@ -163,6 +163,192 @@ private fun ManualCalibrationColorScreen(
     }
 }
 
+/**
+ * Curseur horizontal utilisable à la télécommande : bordure jaune quand il a le
+ * focus, flèches gauche/droite pour changer la valeur d'un cran.
+ */
+@Composable
+private fun SettingSlider(
+    title: String,
+    valueText: String,
+    description: String,
+    value: Int,
+    range: IntRange,
+    stepSize: Int,
+    onValueChange: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var focused by remember { mutableStateOf(false) }
+    fun change(newValue: Int) {
+        val snapped = range.first +
+            ((newValue - range.first).toFloat() / stepSize).roundToInt() * stepSize
+        onValueChange(snapped.coerceIn(range))
+    }
+    Column(modifier = modifier.fillMaxWidth().padding(top = 16.dp)) {
+        Text(
+            text = "$title : $valueText",
+            style = MaterialTheme.typography.titleMedium
+        )
+        Slider(
+            value = value.toFloat(),
+            onValueChange = { change(it.roundToInt()) },
+            valueRange = range.first.toFloat()..range.last.toFloat(),
+            steps = ((range.last - range.first) / stepSize - 1).coerceAtLeast(0),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused || it.hasFocus }
+                .onPreviewKeyEvent { event ->
+                    if (event.type != KeyEventType.KeyDown) {
+                        return@onPreviewKeyEvent false
+                    }
+                    when (event.key) {
+                        Key.DirectionLeft -> {
+                            change(value - stepSize)
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            change(value + stepSize)
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                .focusable()
+                .then(
+                    if (focused) {
+                        Modifier.border(3.dp, FocusHighlight, RoundedCornerShape(8.dp))
+                    } else {
+                        Modifier
+                    }
+                )
+                .padding(horizontal = 8.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = if (focused) FocusHighlight else MaterialTheme.colorScheme.primary,
+                activeTrackColor = if (focused) {
+                    FocusHighlight
+                } else {
+                    MaterialTheme.colorScheme.primary
+                },
+                inactiveTrackColor = MaterialTheme.colorScheme.outline
+            )
+        )
+        Text(text = description, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun formatTenths(tenths: Int): String =
+    "${tenths / 10},${tenths % 10}"
+
+/**
+ * Page des réglages de rendu. Chaque changement est enregistré aussitôt et pris en
+ * compte en direct par la capture en cours.
+ */
+@Composable
+private fun SettingsScreen(
+    configStore: ShellyConfigStore,
+    capturing: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var maxBrightness by remember { mutableStateOf(configStore.loadCaptureMaxBrightnessPercent()) }
+    var saturationGain by remember { mutableStateOf(configStore.loadSaturationGainTenths()) }
+    var brightWeight by remember { mutableStateOf(configStore.loadBrightPixelWeightPower()) }
+    var gamma by remember { mutableStateOf(configStore.loadBrightnessGammaTenths()) }
+    val firstFocus = remember { FocusRequester() }
+
+    LaunchedEffect(firstFocus) {
+        firstFocus.requestFocus()
+    }
+
+    Scaffold(modifier = modifier) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 48.dp, vertical = 24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Paramètres de rendu", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = if (capturing) {
+                    "Capture en cours : les changements s’appliquent immédiatement."
+                } else {
+                    "Les changements seront appliqués à la prochaine capture."
+                },
+                modifier = Modifier.padding(top = 8.dp)
+            )
+            SettingSlider(
+                title = "Luminosité maximale",
+                valueText = "$maxBrightness %",
+                description = "Plafond de luminosité de l’ampoule pendant la capture (0 % = éteinte).",
+                value = maxBrightness,
+                range = 0..100,
+                stepSize = 10,
+                onValueChange = {
+                    maxBrightness = it
+                    configStore.saveCaptureMaxBrightnessPercent(it)
+                },
+                modifier = Modifier.focusRequester(firstFocus)
+            )
+            SettingSlider(
+                title = "Intensité des couleurs",
+                valueText = "× ${formatTenths(saturationGain)}",
+                description = "× 1,0 = fidèle à l’image. Au-dessus, l’ampoule est plus colorée sur les images ternes ; en dessous, plus proche du blanc.",
+                value = saturationGain,
+                range = ShellyConfigStore.SATURATION_GAIN_TENTHS_RANGE,
+                stepSize = 1,
+                onValueChange = {
+                    saturationGain = it
+                    configStore.saveSaturationGainTenths(it)
+                }
+            )
+            SettingSlider(
+                title = "Priorité aux zones claires",
+                valueText = if (brightWeight == 0) "aucune" else "niveau $brightWeight",
+                description = "Pour la teinte, poids donné aux parties lumineuses de l’image. Aucune = moyenne simple ; 2 = réglage d’origine ; 4 = les zones claires dominent.",
+                value = brightWeight,
+                range = ShellyConfigStore.BRIGHT_PIXEL_WEIGHT_POWER_RANGE,
+                stepSize = 1,
+                onValueChange = {
+                    brightWeight = it
+                    configStore.saveBrightPixelWeightPower(it)
+                }
+            )
+            SettingSlider(
+                title = "Courbe de luminosité (gamma)",
+                valueText = formatTenths(gamma),
+                description = "2,2 = lumière réelle de l’écran. Plus bas : scènes sombres plus éclairées. Plus haut : scènes sombres plus sombres.",
+                value = gamma,
+                range = ShellyConfigStore.BRIGHTNESS_GAMMA_TENTHS_RANGE,
+                stepSize = 1,
+                onValueChange = {
+                    gamma = it
+                    configStore.saveBrightnessGammaTenths(it)
+                }
+            )
+            FocusVisibleButton(
+                onClick = {
+                    configStore.resetRenderingSettings()
+                    maxBrightness = configStore.loadCaptureMaxBrightnessPercent()
+                    saturationGain = configStore.loadSaturationGainTenths()
+                    brightWeight = configStore.loadBrightPixelWeightPower()
+                    gamma = configStore.loadBrightnessGammaTenths()
+                },
+                modifier = Modifier.padding(top = 24.dp)
+            ) {
+                Text("Valeurs par défaut")
+            }
+            FocusVisibleButton(
+                onClick = onClose,
+                modifier = Modifier.padding(top = 8.dp)
+            ) {
+                Text("Retour")
+            }
+        }
+    }
+}
+
 class MainActivity : ComponentActivity() {
     private var capturing by mutableStateOf(false)
 
@@ -192,10 +378,7 @@ class MainActivity : ComponentActivity() {
                 var rgbCctComponentId by remember {
                     mutableStateOf(configStore.loadRgbCctComponentId())
                 }
-                var maxCaptureBrightness by remember {
-                    mutableStateOf(configStore.loadCaptureMaxBrightnessPercent())
-                }
-                var brightnessSliderFocused by remember { mutableStateOf(false) }
+                var showSettings by remember { mutableStateOf(false) }
                 var connectionMessage by remember { mutableStateOf("Connexion Shelly non testée") }
                 var isCheckingConnection by remember { mutableStateOf(false) }
                 var manualCalibrationIndex by remember { mutableStateOf<Int?>(null) }
@@ -213,12 +396,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                fun setCaptureMaxBrightness(value: Int) {
-                    val snappedValue = ((value.coerceIn(0, 100) + 5) / 10) * 10
-                    maxCaptureBrightness = snappedValue
-                    configStore.saveCaptureMaxBrightnessPercent(snappedValue)
+                BackHandler(enabled = showSettings) {
+                    showSettings = false
                 }
-
                 BackHandler(enabled = manualCalibrationIndex != null) {
                     manualCalibrationIndex = null
                     calibrationMessage = "Parcours de calibration interrompu."
@@ -261,67 +441,13 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Text("Arrêter la capture")
                         }
-                        Text(
-                            text = "Luminosité maximale pendant la capture : $maxCaptureBrightness%",
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 12.dp)
-                        )
-                        Slider(
-                            value = maxCaptureBrightness.toFloat(),
-                            onValueChange = { value ->
-                                setCaptureMaxBrightness((value / 10f).roundToInt() * 10)
-                            },
-                            valueRange = 0f..100f,
-                            steps = 9,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged {
-                                    brightnessSliderFocused = it.isFocused || it.hasFocus
-                                }
-                                .onPreviewKeyEvent { event ->
-                                    if (event.type != KeyEventType.KeyDown) {
-                                        return@onPreviewKeyEvent false
-                                    }
-                                    when (event.key) {
-                                        Key.DirectionLeft -> {
-                                            setCaptureMaxBrightness(maxCaptureBrightness - 10)
-                                            true
-                                        }
-                                        Key.DirectionRight -> {
-                                            setCaptureMaxBrightness(maxCaptureBrightness + 10)
-                                            true
-                                        }
-                                        else -> false
-                                    }
-                                }
-                                .focusable()
-                                .then(
-                                    if (brightnessSliderFocused) {
-                                        Modifier.border(
-                                            3.dp,
-                                            FocusHighlight,
-                                            RoundedCornerShape(8.dp)
-                                        )
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .padding(horizontal = 8.dp),
-                            colors = SliderDefaults.colors(
-                                thumbColor = if (brightnessSliderFocused) {
-                                    FocusHighlight
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                activeTrackColor = if (brightnessSliderFocused) {
-                                    FocusHighlight
-                                } else {
-                                    MaterialTheme.colorScheme.primary
-                                },
-                                inactiveTrackColor = MaterialTheme.colorScheme.outline
-                            )
-                        )
+                        FocusVisibleButton(
+                            onClick = { showSettings = true },
+                            enabled = !isCheckingConnection && manualCalibrationIndex == null,
+                            modifier = Modifier.padding(top = 8.dp)
+                        ) {
+                            Text("Paramètres de rendu")
+                        }
                         FocusVisibleButton(
                             onClick = {
                                 isCheckingConnection = true
@@ -407,6 +533,14 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.padding(top = 8.dp)
                         )
                     }
+                    }
+                    if (showSettings) {
+                        SettingsScreen(
+                            configStore = configStore,
+                            capturing = capturing,
+                            onClose = { showSettings = false },
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                     manualCalibrationIndex?.let { index ->
                         ManualCalibrationColorScreen(

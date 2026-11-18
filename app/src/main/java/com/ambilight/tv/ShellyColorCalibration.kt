@@ -17,11 +17,6 @@ internal data class CalibratedRgb(val red: Int, val green: Int, val blue: Int)
  * sRGB, qui sous-estiment la saturation des couleurs intermédiaires).
  */
 internal object ShellyColorCalibration {
-    /**
-     * Gain appliqué à la saturation linéaire avant mélange (1,0 = fidèle ; 1,2 rend
-     * l'ampoule plus colorée sur les images ternes ; limité à 1).
-     */
-    private const val SATURATION_GAIN = 1.0f
 
     // Warm white point previously supplied by the user.
     private val whiteResponse = CalibratedRgb(255, 140, 40)
@@ -52,7 +47,11 @@ internal object ShellyColorCalibration {
         ColorResponsePoint(CalibratedRgb(255, 0, 128), CalibratedRgb(230, 9, 20))
     )
 
-    fun correct(red: Int, green: Int, blue: Int): CalibratedRgb {
+    /**
+     * @param saturationGain gain appliqué à la saturation linéaire avant mélange
+     * (1,0 = fidèle ; au-dessus, l'ampoule est plus colorée sur les images ternes).
+     */
+    fun correct(red: Int, green: Int, blue: Int, saturationGain: Float = 1f): CalibratedRgb {
         val input = CalibratedRgb(
             red.coerceIn(0, 255),
             green.coerceIn(0, 255),
@@ -66,7 +65,7 @@ internal object ShellyColorCalibration {
         val linearBlue = srgbToLinear(input.blue)
         val linearMaximum = maxOf(linearRed, linearGreen, linearBlue)
         val linearMinimum = minOf(linearRed, linearGreen, linearBlue)
-        val saturation = ((linearMaximum - linearMinimum) / linearMaximum * SATURATION_GAIN)
+        val saturation = ((linearMaximum - linearMinimum) / linearMaximum * saturationGain)
             .coerceIn(0f, 1f)
         val hue = linearHueDegrees(input.red, input.green, input.blue)
         val chromaticResponse = responseForHue(hue)

@@ -39,6 +39,7 @@ class ScreenCaptureService : Service() {
     private var cachedTopBarHeight = 0
     private var cachedBottomBarHeight = 0
     private var frameBytes: ByteArray? = null
+    private val settings by lazy { ShellyConfigStore(applicationContext) }
     private var analysisStartNs = 0L
 
     private val projectionCallback = object : MediaProjection.Callback() {
@@ -218,8 +219,10 @@ class ScreenCaptureService : Service() {
 
         // Calculs en lumière linéaire (et non sur les valeurs sRGB), puis ré-encodage sRGB.
         // - teinte : moyenne pondérée par la luminance de chaque pixel (puissance
-        //   BRIGHT_PIXEL_WEIGHT_POWER), pour privilégier les zones lumineuses ;
+        //   réglable dans les paramètres, 0 = moyenne simple), pour privilégier les
+        //   zones lumineuses ;
         // - luminosité : moyenne simple de toute la zone (rendu global de la scène).
+        val weightPower = settings.loadBrightPixelWeightPower()
         fun analyzeZone(top: Int, bottom: Int): ZoneColor {
             var redTotal = 0f
             var greenTotal = 0f
@@ -242,8 +245,8 @@ class ScreenCaptureService : Service() {
                     greenTotal += green
                     blueTotal += blue
                     val luminance = 0.2126f * red + 0.7152f * green + 0.0722f * blue
-                    var weight = luminance
-                    repeat(BRIGHT_PIXEL_WEIGHT_POWER - 1) { weight *= luminance }
+                    var weight = 1f
+                    repeat(weightPower) { weight *= luminance }
                     weightedRed += red * weight
                     weightedGreen += green * weight
                     weightedBlue += blue * weight
@@ -401,11 +404,6 @@ class ScreenCaptureService : Service() {
         private const val BLACK_SCREEN_MIN_BLACK_SAMPLES = 560
         private const val CAPTURE_WIDTH = 160
         private const val MIN_BAR_ROWS = 2
-        /**
-         * Poids des pixels lumineux dans le calcul de la teinte : 1 = proportionnel à
-         * la luminance, 2 = au carré (zones claires nettement prioritaires). Minimum 1.
-         */
-        private const val BRIGHT_PIXEL_WEIGHT_POWER = 2
         private val SRGB_TO_LINEAR = FloatArray(256) { index ->
             val value = index / 255.0
             (if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)).toFloat()

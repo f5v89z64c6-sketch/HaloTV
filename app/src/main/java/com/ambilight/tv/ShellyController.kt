@@ -64,11 +64,12 @@ object ShellyController {
     private const val RPC_ERROR_INVALID_ARGUMENT = -103
 
     /**
-     * Exposant appliqué à la luminosité. Les valeurs d'écran sont encodées en gamma
-     * (sRGB ≈ 2,2) : un gris à 128 ne représente qu'environ 22 % de lumière.
-     * Baisser cette valeur (ex. 1,6) éclaire davantage les scènes sombres.
+     * Exposant par défaut appliqué à la luminosité (réglable dans les paramètres).
+     * Les valeurs d'écran sont encodées en gamma (sRGB ≈ 2,2) : un gris à 128 ne
+     * représente qu'environ 22 % de lumière. Une valeur plus basse éclaire davantage
+     * les scènes sombres.
      */
-    internal const val BRIGHTNESS_GAMMA = 2.2
+    internal const val DEFAULT_BRIGHTNESS_GAMMA = 2.2
 
     /** État de l'ampoule lu juste avant la première commande de la capture. */
     private data class SavedLightState(
@@ -147,7 +148,12 @@ object ShellyController {
         val componentId = settings.loadRgbCctComponentId()
         if (host.isBlank() || componentId < 0) return
 
-        val calibrated = ShellyColorCalibration.correct(red, green, blue)
+        val calibrated = ShellyColorCalibration.correct(
+            red,
+            green,
+            blue,
+            saturationGain = settings.loadSaturationGainTenths() / 10f
+        )
         val calibratedMaximumChannel = maxOf(
             calibrated.red,
             calibrated.green,
@@ -155,7 +161,8 @@ object ShellyController {
         ).coerceIn(0, 255)
         val brightnessPercent = captureBrightnessPercent(
             brightnessLevel,
-            settings.loadCaptureMaxBrightnessPercent()
+            settings.loadCaptureMaxBrightnessPercent(),
+            gamma = settings.loadBrightnessGammaTenths() / 10.0
         )
         val outputIsOff = screenIsBlack || brightnessPercent == null
         val normalizedScale = if (calibratedMaximumChannel == 0) {
@@ -189,12 +196,13 @@ object ShellyController {
      */
     internal fun captureBrightnessPercent(
         sourceMaximumChannel: Int,
-        maximumBrightnessPercent: Int
+        maximumBrightnessPercent: Int,
+        gamma: Double = DEFAULT_BRIGHTNESS_GAMMA
     ): Int? {
         val brightnessLimit = maximumBrightnessPercent.coerceIn(0, 100)
         if (brightnessLimit == 0) return null
 
-        val linearLight = (sourceMaximumChannel.coerceIn(0, 255) / 255.0).pow(BRIGHTNESS_GAMMA)
+        val linearLight = (sourceMaximumChannel.coerceIn(0, 255) / 255.0).pow(gamma)
         return (linearLight * brightnessLimit)
             .roundToInt()
             .coerceIn(1, brightnessLimit)

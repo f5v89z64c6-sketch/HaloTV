@@ -70,6 +70,17 @@ object ShellyController {
      */
     internal const val BRIGHTNESS_GAMMA = 2.2
 
+    /** État de l'ampoule lu juste avant la première commande de la capture. */
+    private data class SavedLightState(
+        val host: String,
+        val componentId: Int,
+        val status: org.json.JSONObject
+    )
+
+    /** Attente avant restauration : laisse l'ampoule vider sa file de commandes UDP. */
+    private const val RESTORE_DELAY_MS = 700L
+    private const val RESTORE_TRANSITION_SECONDS = 1.0
+
     private data class Target(
         val host: String,
         val componentId: Int,
@@ -92,6 +103,7 @@ object ShellyController {
     private var lastAttemptAtMs = 0L
     private var transitionIndex = 0
     private var resolvedHost: String? = null
+    private var savedLightState: SavedLightState? = null
     private var udpPort: Int? = null
 
     private var commandSocket: ShellyRpcWebSocket? = null
@@ -201,6 +213,45 @@ object ShellyController {
             droppedCommands = 0
             resolvedHost = null
             udpPort = null
+            restoreLightState()
+        }
+    }
+
+    /** Lit et mémorise l'état de l'ampoule avant que la capture ne la pilote. */
+    private fun saveLightState(host: String, componentId: Int) {
+        if (savedLightState?.host == host) return
+        savedLightState = try {
+            val status = ShellyApi.getLightStatus(host, componentId)
+            Log.i(TAG, "État de l’ampoule mémorisé avant capture : $status")
+            SavedLightState(host, componentId, status)
+        } catch (error: Exception) {
+            Log.w(TAG, "Impossible de lire l’état de l’ampoule; pas de restauration à l’arrêt", error)
+            null
+        }
+    }
+
+    /** Remet l'ampoule dans l'état mémorisé au démarrage de la capture. */
+    private fun restoreLightState() {
+        val saved = savedLightState ?: return
+        savedLightState = null
+        try {
+            Thread.sleep(RESTORE_DELAY_MS)
+        } catch (error: InterruptedException) {
+            Thread.currentThread().interrupt()
+        }
+        val params = ShellyApi.restoreParams(
+            saved.componentId,
+            saved.status,
+            RESTORE_TRANSITION_SECONDS
+        )
+        repeat(2) { attempt ->
+            try {
+                ShellyApi.setLight(saved.host, params)
+                Log.i(TAG, "Ampoule remise dans son état d’avant capture : $params")
+                return
+            } catch (error: Exception) {
+                Log.w(TAG, "Restauration de l’ampoule échouée (essai ${attempt + 1}/2)", error)
+            }
         }
     }
 
@@ -215,6 +266,7 @@ object ShellyController {
             while (true) {
                 var target = latestTarget.getAndSet(null) ?: break
                 resolveTransport(target.host)
+                saveLightState(target.host, target.componentId)
                 if (isAlreadyDelivered(target)) continue
 
                 val now = SystemClock.elapsedRealtime()

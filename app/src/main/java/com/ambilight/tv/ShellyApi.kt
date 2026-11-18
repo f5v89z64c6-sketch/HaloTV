@@ -24,6 +24,54 @@ object ShellyApi {
         return rpcUdp.optInt("listen_port", 0).takeIf { it in 1..65535 }
     }
 
+    /** État courant de la lumière (RGBCCT.GetStatus) : output, mode, brightness, rgb, ct… */
+    fun getLightStatus(address: String, componentId: Int): JSONObject =
+        requestJson(
+            address,
+            "/rpc/RGBCCT.GetStatus",
+            "POST",
+            JSONObject().put("id", componentId).toString()
+        )
+
+    /**
+     * Paramètres RGBCCT.Set qui remettent la lumière dans l'état [status] lu par
+     * [getLightStatus] : éteinte, ou allumée avec son mode (rgb / cct), sa couleur ou
+     * sa température et sa luminosité.
+     */
+    internal fun restoreParams(
+        componentId: Int,
+        status: JSONObject,
+        transitionDurationSeconds: Double
+    ): JSONObject {
+        val params = JSONObject().put("id", componentId)
+        if (!status.optBoolean("output", false)) {
+            return params.put("on", false)
+        }
+        params.put("on", true)
+            .put("transition_duration", transitionDurationSeconds)
+        if (status.has("brightness")) params.put("brightness", status.getInt("brightness"))
+        when (status.optString("mode")) {
+            "cct" -> {
+                params.put("mode", "cct")
+                if (status.has("ct")) params.put("ct", status.getInt("ct"))
+            }
+            "rgb" -> {
+                params.put("mode", "rgb")
+                status.optJSONArray("rgb")?.let { params.put("rgb", it) }
+            }
+            else -> {
+                // Mode inconnu : on remet au moins couleur et température si présentes.
+                status.optJSONArray("rgb")?.let { params.put("rgb", it) }
+                if (status.has("ct")) params.put("ct", status.getInt("ct"))
+            }
+        }
+        return params
+    }
+
+    fun setLight(address: String, params: JSONObject) {
+        requestSuccessful(address, "/rpc/RGBCCT.Set", "POST", params.toString())
+    }
+
     /** Nom d'hôte ou IP seul, sans schéma ni port HTTP. */
     fun hostName(address: String): String = deviceInfoUri(address).host
 

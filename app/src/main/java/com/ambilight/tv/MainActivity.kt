@@ -5,16 +5,23 @@ import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Bundle
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +37,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -52,14 +60,28 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.ambilight.tv.ui.theme.HaloAmber
+import com.ambilight.tv.ui.theme.HaloBrush
+import com.ambilight.tv.ui.theme.HaloCyan
+import com.ambilight.tv.ui.theme.HaloViolet
+import com.ambilight.tv.ui.theme.NightBackground
+import com.ambilight.tv.ui.theme.NightCard
+import com.ambilight.tv.ui.theme.NightCardFocused
+import com.ambilight.tv.ui.theme.NightOutline
+import com.ambilight.tv.ui.theme.NightText
+import com.ambilight.tv.ui.theme.NightTextDisabled
+import com.ambilight.tv.ui.theme.NightTextSecondary
 import com.ambilight.tv.ui.theme.TVAmbilightTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
-private val FocusHighlight = Color(0xFFFFC107)
-
+/**
+ * Bouton « Nuit et halo » : carte sombre, et bordure au dégradé du halo quand la
+ * télécommande est dessus.
+ */
 @Composable
 private fun FocusVisibleButton(
     onClick: () -> Unit,
@@ -72,21 +94,59 @@ private fun FocusVisibleButton(
     Button(
         onClick = onClick,
         modifier = modifier
+            .widthIn(min = 360.dp)
             .onFocusChanged { isFocused = it.isFocused || it.hasFocus }
-            .then(
-                if (isFocused) {
-                    Modifier.border(4.dp, Color.White, shape)
-                } else {
-                    Modifier
-                }
+            .border(
+                if (isFocused) BorderStroke(2.dp, HaloBrush) else BorderStroke(1.dp, NightOutline),
+                shape
             ),
         enabled = enabled,
         shape = shape,
+        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (isFocused) FocusHighlight else MaterialTheme.colorScheme.primary,
-            contentColor = if (isFocused) Color.Black else MaterialTheme.colorScheme.onPrimary
+            containerColor = if (isFocused) NightCardFocused else NightCard,
+            contentColor = NightText,
+            disabledContainerColor = NightCard.copy(alpha = 0.5f),
+            disabledContentColor = NightTextDisabled
         ),
         content = content
+    )
+}
+
+/** Carte de section (fond légèrement plus clair que la page). */
+@Composable
+private fun SectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(
+        modifier = modifier
+            .widthIn(max = 960.dp)
+            .fillMaxWidth()
+            .background(NightCard.copy(alpha = 0.6f), RoundedCornerShape(18.dp))
+            .border(1.dp, NightOutline, RoundedCornerShape(18.dp))
+            .padding(horizontal = 32.dp, vertical = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = title.uppercase(),
+            style = MaterialTheme.typography.labelMedium,
+            color = NightTextSecondary,
+            modifier = Modifier.align(Alignment.Start)
+        )
+        content()
+    }
+}
+
+/** Fine ligne au dégradé du halo, sous le titre. */
+@Composable
+private fun HaloLine(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .width(180.dp)
+            .height(2.dp)
+            .background(HaloBrush, RoundedCornerShape(1.dp))
     )
 }
 
@@ -216,23 +276,25 @@ private fun SettingSlider(
                 .focusable()
                 .then(
                     if (focused) {
-                        Modifier.border(3.dp, FocusHighlight, RoundedCornerShape(8.dp))
+                        Modifier.border(BorderStroke(2.dp, HaloBrush), RoundedCornerShape(10.dp))
                     } else {
                         Modifier
                     }
                 )
                 .padding(horizontal = 8.dp),
             colors = SliderDefaults.colors(
-                thumbColor = if (focused) FocusHighlight else MaterialTheme.colorScheme.primary,
-                activeTrackColor = if (focused) {
-                    FocusHighlight
-                } else {
-                    MaterialTheme.colorScheme.primary
-                },
-                inactiveTrackColor = MaterialTheme.colorScheme.outline
+                thumbColor = if (focused) HaloAmber else HaloCyan,
+                activeTrackColor = if (focused) HaloViolet else HaloCyan.copy(alpha = 0.7f),
+                inactiveTrackColor = NightOutline,
+                activeTickColor = NightBackground.copy(alpha = 0.5f),
+                inactiveTickColor = NightTextDisabled
             )
         )
-        Text(text = description, style = MaterialTheme.typography.bodySmall)
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = NightTextSecondary
+        )
     }
 }
 
@@ -270,6 +332,7 @@ private fun SettingsScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text("Paramètres de rendu", style = MaterialTheme.typography.headlineMedium)
+            HaloLine(modifier = Modifier.padding(top = 10.dp))
             Text(
                 text = if (capturing) {
                     "Capture en cours : les changements s’appliquent immédiatement."
@@ -352,6 +415,19 @@ private fun SettingsScreen(
 class MainActivity : ComponentActivity() {
     private var capturing by mutableStateOf(false)
 
+    /** Moment de la dernière autorisation de capture (le service démarre juste après). */
+    private var captureRequestedAtMs = 0L
+
+    /**
+     * Synchronise l'affichage avec l'état réel du service. Juste après l'autorisation,
+     * le service n'a pas encore démarré : on le considère « en cours » quelques secondes.
+     */
+    private fun refreshCapturing() {
+        val starting = captureRequestedAtMs != 0L &&
+            SystemClock.elapsedRealtime() - captureRequestedAtMs < CAPTURE_START_GRACE_MS
+        capturing = ScreenCaptureService.isRunning || starting
+    }
+
     private val projectionRequest = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -361,8 +437,15 @@ class MainActivity : ComponentActivity() {
                 putExtra(ScreenCaptureService.EXTRA_RESULT_DATA, result.data)
             }
             startForegroundService(serviceIntent)
+            captureRequestedAtMs = SystemClock.elapsedRealtime()
             capturing = true
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // La capture a pu s'arrêter pendant que l'app était en arrière-plan.
+        refreshCapturing()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -370,7 +453,18 @@ class MainActivity : ComponentActivity() {
         val projectionManager =
             getSystemService(Context.MEDIA_PROJECTION_SERVICE) as MediaProjectionManager
         val configStore = ShellyConfigStore(this)
-        capturing = ScreenCaptureService.isRunning
+        refreshCapturing()
+
+        // Démarrage automatique de la capture à l'ouverture de l'app, si l'ampoule est
+        // configurée et qu'aucune capture ne tourne déjà. Android affiche sa demande
+        // d'autorisation (cocher « Ne plus afficher » la rend silencieuse ensuite).
+        if (savedInstanceState == null && !ScreenCaptureService.isRunning &&
+            configStore.loadHost().isNotBlank() && configStore.loadRgbCctComponentId() >= 0
+        ) {
+            window.decorView.post {
+                projectionRequest.launch(projectionManager.createScreenCaptureIntent())
+            }
+        }
 
         setContent {
             TVAmbilightTheme {
@@ -379,11 +473,35 @@ class MainActivity : ComponentActivity() {
                     mutableStateOf(configStore.loadRgbCctComponentId())
                 }
                 var showSettings by remember { mutableStateOf(false) }
+                val startFocus = remember { FocusRequester() }
+                val mainScroll = rememberScrollState()
+                val stopFocus = remember { FocusRequester() }
+
                 var connectionMessage by remember { mutableStateOf("Connexion Shelly non testée") }
                 var isCheckingConnection by remember { mutableStateOf(false) }
                 var manualCalibrationIndex by remember { mutableStateOf<Int?>(null) }
                 var calibrationMessage by remember { mutableStateOf("") }
                 val coroutineScope = rememberCoroutineScope()
+
+                // À l'ouverture (et à chaque changement d'état), la sélection se place
+                // sur l'action utile : « Arrêter » pendant une capture, sinon « Démarrer ».
+                LaunchedEffect(capturing, showSettings, manualCalibrationIndex) {
+                    if (!showSettings && manualCalibrationIndex == null) {
+                        runCatching {
+                            if (capturing) stopFocus.requestFocus() else startFocus.requestFocus()
+                        }
+                        // Garder le titre visible : la prise de focus fait défiler l'écran.
+                        delay(350L)
+                        mainScroll.animateScrollTo(0)
+                    }
+                }
+                // Suit l'état réel de la capture (arrêt par le système, démarrage tardif…).
+                LaunchedEffect(Unit) {
+                    while (true) {
+                        delay(1_000L)
+                        refreshCapturing()
+                    }
+                }
 
                 fun advanceManualCalibration() {
                     val currentIndex = manualCalibrationIndex ?: return
@@ -409,14 +527,25 @@ class MainActivity : ComponentActivity() {
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(padding)
-                            .verticalScroll(rememberScrollState())
+                            .verticalScroll(mainScroll)
                             .padding(horizontal = 48.dp, vertical = 24.dp),
                         verticalArrangement = Arrangement.Center,
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = if (capturing) "Capture en cours" else "TV Ambilight",
-                            style = MaterialTheme.typography.headlineMedium
+                            text = "TV Ambilight",
+                            style = MaterialTheme.typography.displaySmall
+                        )
+                        HaloLine(modifier = Modifier.padding(top = 12.dp))
+                        Text(
+                            text = when {
+                                capturing -> "CAPTURE EN COURS"
+                                rgbCctComponentId < 0 -> "AMPOULE À CONFIGURER"
+                                else -> "PRÊT"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = if (capturing) HaloCyan else NightTextSecondary,
+                            modifier = Modifier.padding(top = 14.dp)
                         )
                         FocusVisibleButton(
                             onClick = {
@@ -427,111 +556,139 @@ class MainActivity : ComponentActivity() {
                             enabled = !capturing && !isCheckingConnection &&
                                 manualCalibrationIndex == null &&
                                 rgbCctComponentId >= 0,
-                            modifier = Modifier.padding(top = 20.dp)
+                            modifier = Modifier
+                                .padding(top = 28.dp)
+                                .focusRequester(startFocus)
                         ) {
                             Text("Démarrer la capture")
                         }
                         FocusVisibleButton(
                             onClick = {
                                 stopService(Intent(this@MainActivity, ScreenCaptureService::class.java))
+                                captureRequestedAtMs = 0L
                                 capturing = false
                             },
                             enabled = capturing && manualCalibrationIndex == null,
-                            modifier = Modifier.padding(top = 8.dp)
+                            modifier = Modifier
+                                .padding(top = 10.dp)
+                                .focusRequester(stopFocus)
                         ) {
                             Text("Arrêter la capture")
                         }
                         FocusVisibleButton(
                             onClick = { showSettings = true },
                             enabled = !isCheckingConnection && manualCalibrationIndex == null,
-                            modifier = Modifier.padding(top = 8.dp)
+                            modifier = Modifier.padding(top = 10.dp)
                         ) {
                             Text("Paramètres de rendu")
                         }
-                        FocusVisibleButton(
-                            onClick = {
-                                isCheckingConnection = true
-                                rgbCctComponentId = -1
-                                configStore.clearRgbCctComponentId()
-                                connectionMessage = "Interrogation de l’API Shelly…"
-                                coroutineScope.launch {
-                                    connectionMessage = try {
-                                        val info = withContext(Dispatchers.IO) {
-                                            ShellyApi.getDeviceInfo(host)
-                                        }
-                                        configStore.saveRgbCctComponentId(info.rgbCctComponentId)
-                                        rgbCctComponentId = info.rgbCctComponentId
-                                        buildString {
-                                            append("Shelly joignable : ")
-                                            append(info.model ?: info.id)
-                                            info.generation?.let { append(" · Gen $it") }
-                                            append(" · RGBCCT:${info.rgbCctComponentId}")
-                                            if (info.authenticationEnabled == true) {
-                                                append(" · authentification locale activée")
-                                            }
-                                        }
-                                    } catch (error: Exception) {
-                                        "Échec de connexion : ${error.message ?: "erreur inconnue"}"
-                                    } finally {
-                                        isCheckingConnection = false
-                                    }
-                                }
-                            },
-                            enabled = host.isNotBlank() && !capturing &&
-                                !isCheckingConnection && manualCalibrationIndex == null,
-                            modifier = Modifier.padding(top = 12.dp)
+                        SectionCard(
+                            title = "Ampoule Shelly",
+                            modifier = Modifier.padding(top = 40.dp)
                         ) {
+                            OutlinedTextField(
+                                value = host,
+                                onValueChange = {
+                                    host = it
+                                    configStore.saveHost(it)
+                                    rgbCctComponentId = configStore.loadRgbCctComponentId()
+                                    connectionMessage = "Adresse modifiée; teste la connexion"
+                                },
+                                label = { Text("Adresse IP de l’ampoule") },
+                                placeholder = { Text("192.168.1.50") },
+                                singleLine = true,
+                                enabled = !capturing && !isCheckingConnection &&
+                                    manualCalibrationIndex == null,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = HaloCyan,
+                                    unfocusedBorderColor = NightOutline,
+                                    focusedLabelColor = HaloCyan
+                                ),
+                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
+                            )
+                            FocusVisibleButton(
+                                onClick = {
+                                    isCheckingConnection = true
+                                    rgbCctComponentId = -1
+                                    configStore.clearRgbCctComponentId()
+                                    connectionMessage = "Interrogation de l’API Shelly…"
+                                    coroutineScope.launch {
+                                        connectionMessage = try {
+                                            val info = withContext(Dispatchers.IO) {
+                                                ShellyApi.getDeviceInfo(host)
+                                            }
+                                            configStore.saveRgbCctComponentId(info.rgbCctComponentId)
+                                            rgbCctComponentId = info.rgbCctComponentId
+                                            buildString {
+                                                append("Shelly joignable : ")
+                                                append(info.model ?: info.id)
+                                                info.generation?.let { append(" · Gen $it") }
+                                                append(" · RGBCCT:${info.rgbCctComponentId}")
+                                                if (info.authenticationEnabled == true) {
+                                                    append(" · authentification locale activée")
+                                                }
+                                            }
+                                        } catch (error: Exception) {
+                                            "Échec de connexion : ${error.message ?: "erreur inconnue"}"
+                                        } finally {
+                                            isCheckingConnection = false
+                                        }
+                                    }
+                                },
+                                enabled = host.isNotBlank() && !capturing &&
+                                    !isCheckingConnection && manualCalibrationIndex == null,
+                                modifier = Modifier.padding(top = 16.dp)
+                            ) {
+                                Text(
+                                    if (isCheckingConnection) {
+                                        "Test en cours…"
+                                    } else {
+                                        "Tester la connexion"
+                                    }
+                                )
+                            }
                             Text(
-                                if (isCheckingConnection) {
-                                    "Test en cours…"
-                                } else {
-                                    "Tester la connexion Shelly"
-                                }
+                                text = connectionMessage,
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                            Text(
+                                text = "Vérifie l’API locale et détecte le composant RGBCCT, sans changer l’état de l’ampoule.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NightTextSecondary,
+                                modifier = Modifier.padding(top = 4.dp)
                             )
                         }
-                        Text(
-                            text = connectionMessage,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        Text(
-                            text = "Teste la connexion avant la capture : l’application vérifie l’API locale et détecte le composant RGBCCT sans changer l’état de l’ampoule.",
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        OutlinedTextField(
-                            value = host,
-                            onValueChange = {
-                                host = it
-                                configStore.saveHost(it)
-                                rgbCctComponentId = configStore.loadRgbCctComponentId()
-                                connectionMessage = "Adresse modifiée; teste la connexion"
-                            },
-                            label = { Text("Adresse IP de l’ampoule Shelly") },
-                            placeholder = { Text("192.168.1.50") },
-                            singleLine = true,
-                            enabled = !capturing && !isCheckingConnection &&
-                                manualCalibrationIndex == null,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                            modifier = Modifier.fillMaxWidth().padding(top = 24.dp)
-                        )
-                        FocusVisibleButton(
-                            onClick = {
-                                calibrationMessage = ""
-                                manualCalibrationIndex = 0
-                            },
-                            enabled = !capturing && !isCheckingConnection &&
-                                manualCalibrationIndex == null,
+                        SectionCard(
+                            title = "Calibration des couleurs",
                             modifier = Modifier.padding(top = 20.dp)
                         ) {
-                            Text("Démarrer la calibration manuelle des couleurs")
+                            FocusVisibleButton(
+                                onClick = {
+                                    calibrationMessage = ""
+                                    manualCalibrationIndex = 0
+                                },
+                                enabled = !capturing && !isCheckingConnection &&
+                                    manualCalibrationIndex == null,
+                                modifier = Modifier.padding(top = 16.dp)
+                            ) {
+                                Text("Démarrer la calibration manuelle")
+                            }
+                            Text(
+                                text = "12 couleurs saturées, sans niveaux de gris ni blanc. OK : couleur suivante · Retour : quitter.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = NightTextSecondary,
+                                modifier = Modifier.padding(top = 12.dp)
+                            )
+                            if (calibrationMessage.isNotEmpty()) {
+                                Text(
+                                    text = calibrationMessage,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.padding(top = 8.dp)
+                                )
+                            }
                         }
-                        Text(
-                            text = "12 couleurs saturées, sans niveaux de gris ni blanc. Appuie sur OK ou clique pour passer à la suivante; Retour permet de quitter.",
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
-                        Text(
-                            text = calibrationMessage,
-                            modifier = Modifier.padding(top = 8.dp)
-                        )
                     }
                     }
                     if (showSettings) {
@@ -553,5 +710,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private companion object {
+        const val CAPTURE_START_GRACE_MS = 5_000L
     }
 }

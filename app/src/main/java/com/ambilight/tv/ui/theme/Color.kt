@@ -1,11 +1,22 @@
 package com.ambilight.tv.ui.theme
 
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
-val Purple80 = Color(0xFFD0BCFF)
-val PurpleGrey80 = Color(0xFFCCC2DC)
-val Pink80 = Color(0xFFEFB8C8)
+// Ambiance « Nuit et halo » : fond nuit presque noir, halo dégradé cyan → violet → ambre.
+val NightBackground = Color(0xFF0B0F1A)
+val NightCard = Color(0xFF151B2B)
+val NightCardFocused = Color(0xFF1C2438)
+val NightOutline = Color(0xFF2A3247)
+val NightText = Color(0xFFE8ECF4)
+val NightTextSecondary = Color(0xFF8B93A7)
+val NightTextDisabled = Color(0xFF4A5268)
 
-val Purple40 = Color(0xFF6650a4)
-val PurpleGrey40 = Color(0xFF625b71)
-val Pink40 = Color(0xFF7D5260)
+val HaloCyan = Color(0xFF22D3EE)
+val HaloViolet = Color(0xFF8B5CF6)
+val HaloAmber = Color(0xFFF59E0B)
+
+val HaloColors = listOf(HaloCyan, HaloViolet, HaloAmber)
+
+/** Dégradé du halo, utilisé pour la bordure des éléments sélectionnés. */
+val HaloBrush = Brush.horizontalGradient(HaloColors)

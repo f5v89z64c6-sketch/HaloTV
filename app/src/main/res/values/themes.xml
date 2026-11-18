@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-
-    <style name="Theme.TVAmbilight" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Fond nuit dès le lancement (évite l'écran blanc avant l'affichage de Compose). -->
+    <style name="Theme.TVAmbilight" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/night_background</item>
+        <item name="android:colorBackground">@color/night_background</item>
+    </style>
 </resources>

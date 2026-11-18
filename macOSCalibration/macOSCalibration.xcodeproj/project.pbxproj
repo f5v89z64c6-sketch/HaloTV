@@ -1,0 +1,222 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000000000000000000001 /* CalibrationApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000001 /* CalibrationApp.swift */; };
+		A10000000000000000000002 /* RGBColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000002 /* RGBColor.swift */; };
+		A10000000000000000000003 /* ShellyClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000003 /* ShellyClient.swift */; };
+		A10000000000000000000004 /* CameraCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000004 /* CameraCapture.swift */; };
+		A10000000000000000000005 /* CalibrationModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000005 /* CalibrationModel.swift */; };
+		A10000000000000000000006 /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000006 /* ContentView.swift */; };
+		A10000000000000000000007 /* ScreenCaptureController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B10000000000000000000008 /* ScreenCaptureController.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B10000000000000000000001 /* CalibrationApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationApp.swift; sourceTree = "<group>"; };
+		B10000000000000000000002 /* RGBColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RGBColor.swift; sourceTree = "<group>"; };
+		B10000000000000000000003 /* ShellyClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShellyClient.swift; sourceTree = "<group>"; };
+		B10000000000000000000004 /* CameraCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraCapture.swift; sourceTree = "<group>"; };
+		B10000000000000000000005 /* CalibrationModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalibrationModel.swift; sourceTree = "<group>"; };
+		B10000000000000000000006 /* ContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContentView.swift; sourceTree = "<group>"; };
+		B10000000000000000000007 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B10000000000000000000008 /* ScreenCaptureController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenCaptureController.swift; sourceTree = "<group>"; };
+		C10000000000000000000001 /* Shelly Color Calibration.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Shelly Color Calibration.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		D10000000000000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E10000000000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				E10000000000000000000002 /* Sources */,
+				E10000000000000000000003 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E10000000000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				B10000000000000000000001 /* CalibrationApp.swift */,
+				B10000000000000000000002 /* RGBColor.swift */,
+				B10000000000000000000003 /* ShellyClient.swift */,
+				B10000000000000000000004 /* CameraCapture.swift */,
+				B10000000000000000000005 /* CalibrationModel.swift */,
+				B10000000000000000000006 /* ContentView.swift */,
+				B10000000000000000000008 /* ScreenCaptureController.swift */,
+				B10000000000000000000007 /* Info.plist */,
+			);
+			path = .;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		F10000000000000000000001 /* ShellyColorCalibration */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 110000000000000000000002 /* Build configuration list for PBXNativeTarget "ShellyColorCalibration" */;
+			buildPhases = (
+				120000000000000000000001 /* Sources */,
+				D10000000000000000000001 /* Frameworks */,
+				130000000000000000000001 /* Resources */,
+			);
+			buildRules = ();
+			dependencies = ();
+			name = ShellyColorCalibration;
+			productName = ShellyColorCalibration;
+			productReference = C10000000000000000000001 /* Shelly Color Calibration.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		100000000000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					F10000000000000000000001 = {CreatedOnToolsVersion = 27.2; };
+				};
+			};
+			buildConfigurationList = 110000000000000000000001 /* Build configuration list for PBXProject "macOSCalibration" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = fr;
+			hasScannedForEncodings = 0;
+			knownRegions = (fr, en, Base);
+			mainGroup = E10000000000000000000001;
+			productRefGroup = E10000000000000000000003 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (F10000000000000000000001 /* ShellyColorCalibration */,);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		130000000000000000000001 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = ();
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		120000000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000000000000000000001 /* CalibrationApp.swift in Sources */,
+				A10000000000000000000002 /* RGBColor.swift in Sources */,
+				A10000000000000000000003 /* ShellyClient.swift in Sources */,
+				A10000000000000000000004 /* CameraCapture.swift in Sources */,
+				A10000000000000000000005 /* CalibrationModel.swift in Sources */,
+				A10000000000000000000006 /* ContentView.swift in Sources */,
+				A10000000000000000000007 /* ScreenCaptureController.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXGroup section */
+		E10000000000000000000003 /* Products */ = {
+			isa = PBXGroup;
+			children = (C10000000000000000000001 /* Shelly Color Calibration.app */,);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin XCBuildConfiguration section */
+		140000000000000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		140000000000000000000002 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				SDKROOT = macosx;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		140000000000000000000003 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ambilight.tv.ColorCalibration;
+				PRODUCT_NAME = "Shelly Color Calibration";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		140000000000000000000004 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				ENABLE_APP_SANDBOX = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.ambilight.tv.ColorCalibration;
+				PRODUCT_NAME = "Shelly Color Calibration";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		110000000000000000000001 /* Build configuration list for PBXProject "macOSCalibration" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				140000000000000000000001 /* Debug */,
+				140000000000000000000002 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		110000000000000000000002 /* Build configuration list for PBXNativeTarget "ShellyColorCalibration" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				140000000000000000000003 /* Debug */,
+				140000000000000000000004 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 100000000000000000000001 /* Project object */;
+}

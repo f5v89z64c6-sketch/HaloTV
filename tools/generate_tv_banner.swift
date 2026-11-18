@@ -1,5 +1,5 @@
 // Génère la bannière Android TV (640x360, drawable-xhdpi).
-// Usage : swift tools/generate_tv_banner.swift app/src/main/res/font/montserrat_variable.ttf app/src/main/res/drawable-xhdpi/tv_banner.png
+// Usage : swift tools/generate_tv_banner.swift app/src/main/res/font/montserrat_light.ttf app/src/main/res/drawable-xhdpi/tv_banner.png
 
 import Foundation
 import CoreGraphics

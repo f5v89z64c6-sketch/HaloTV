@@ -8,12 +8,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.ambilight.tv.R
 
-/** Montserrat (police variable, licence OFL : voir licenses/Montserrat-OFL.txt). */
+/**
+ * Montserrat en fichiers statiques par graisse (licence OFL : voir
+ * licenses/Montserrat-OFL.txt). La version variable retombait sur sa graisse la plus
+ * fine sur Android TV 9, ce qui rendait les petits textes flous une fois agrandis en 4K.
+ */
 val Montserrat = FontFamily(
-    Font(R.font.montserrat_variable, FontWeight.Light),
-    Font(R.font.montserrat_variable, FontWeight.Normal),
-    Font(R.font.montserrat_variable, FontWeight.Medium),
-    Font(R.font.montserrat_variable, FontWeight.SemiBold)
+    Font(R.font.montserrat_light, FontWeight.Light),
+    Font(R.font.montserrat_regular, FontWeight.Normal),
+    Font(R.font.montserrat_medium, FontWeight.Medium)
 )
 
 private val base = Typography()
@@ -33,8 +36,13 @@ val Typography = Typography(
     ),
     titleMedium = base.titleMedium.copy(fontFamily = Montserrat, fontWeight = FontWeight.Medium),
     bodyLarge = base.bodyLarge.copy(fontFamily = Montserrat),
-    bodyMedium = base.bodyMedium.copy(fontFamily = Montserrat),
-    bodySmall = base.bodySmall.copy(fontFamily = Montserrat, fontSize = 13.sp),
+    bodyMedium = base.bodyMedium.copy(fontFamily = Montserrat, fontSize = 16.sp, lineHeight = 22.sp),
+    bodySmall = base.bodySmall.copy(
+        fontFamily = Montserrat,
+        fontWeight = FontWeight.Normal,
+        fontSize = 15.sp,
+        lineHeight = 22.sp
+    ),
     labelLarge = base.labelLarge.copy(
         fontFamily = Montserrat,
         fontWeight = FontWeight.Medium,
@@ -44,7 +52,7 @@ val Typography = Typography(
     labelMedium = TextStyle(
         fontFamily = Montserrat,
         fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        letterSpacing = 2.sp
+        fontSize = 14.sp,
+        letterSpacing = 1.5.sp
     )
 )

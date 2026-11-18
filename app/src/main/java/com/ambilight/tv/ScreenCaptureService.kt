@@ -4,7 +4,10 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
@@ -16,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.os.PowerManager
 import android.util.DisplayMetrics
 import android.util.Log
 import kotlin.math.pow
@@ -110,6 +114,7 @@ class ScreenCaptureService : Service() {
                 handler
             )
             isRunning = true
+            registerPowerReceiver()
             Log.i(
                 TAG,
                 "Capture démarrée : écran ${metrics.widthPixels}x${metrics.heightPixels}, " +
@@ -362,12 +367,50 @@ class ScreenCaptureService : Service() {
             .build()
     }
 
-    private fun stopCapture() {
+    /**
+     * Mise en veille (écran éteint) ou extinction de la TV : arrêt propre de la capture
+     * et restauration immédiate de l'ampoule. Un verrou de réveil de quelques secondes
+     * empêche l'appareil de s'endormir avant que la commande de restauration parte.
+     */
+    private val powerReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            val reason = when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> "mise en veille de la TV"
+                Intent.ACTION_SHUTDOWN -> "extinction de la TV"
+                else -> return
+            }
+            Log.i(TAG, "Arrêt automatique : $reason")
+            (getSystemService(POWER_SERVICE) as PowerManager)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TVAmbilight:restore")
+                .acquire(RESTORE_WAKE_LOCK_MS)
+            stopCapture(fastRestore = true)
+            stopSelf()
+        }
+    }
+    private var powerReceiverRegistered = false
+
+    private fun registerPowerReceiver() {
+        if (powerReceiverRegistered) return
+        registerReceiver(
+            powerReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_SCREEN_OFF)
+                addAction(Intent.ACTION_SHUTDOWN)
+            }
+        )
+        powerReceiverRegistered = true
+    }
+
+    private fun stopCapture(fastRestore: Boolean = false) {
         synchronized(captureLock) {
             if (stopped) return
             stopped = true
             isRunning = false
-            ShellyController.onCaptureStopped()
+            if (powerReceiverRegistered) {
+                runCatching { unregisterReceiver(powerReceiver) }
+                powerReceiverRegistered = false
+            }
+            ShellyController.onCaptureStopped(fastRestore)
             virtualDisplay?.release()
             virtualDisplay = null
             imageReader?.setOnImageAvailableListener(null, null)
@@ -403,6 +446,7 @@ class ScreenCaptureService : Service() {
             BLACK_SCREEN_SAMPLE_COLUMNS * BLACK_SCREEN_SAMPLE_ROWS
         private const val BLACK_SCREEN_MIN_BLACK_SAMPLES = 560
         private const val CAPTURE_WIDTH = 160
+        private const val RESTORE_WAKE_LOCK_MS = 5_000L
         private const val MIN_BAR_ROWS = 2
         private val SRGB_TO_LINEAR = FloatArray(256) { index ->
             val value = index / 255.0

@@ -81,6 +81,8 @@ object ShellyController {
     /** Attente avant restauration : laisse l'ampoule vider sa file de commandes UDP. */
     private const val RESTORE_DELAY_MS = 700L
     private const val RESTORE_TRANSITION_SECONDS = 1.0
+    /** Attente minimale avant restauration lors d'une mise en veille. */
+    private const val FAST_RESTORE_DELAY_MS = 150L
 
     private data class Target(
         val host: String,
@@ -208,7 +210,11 @@ object ShellyController {
             .coerceIn(1, brightnessLimit)
     }
 
-    fun onCaptureStopped() {
+    /**
+     * @param fastRestore restauration sans attendre (mise en veille / extinction : il
+     * reste peu de temps avant que le Wi-Fi ou l'appareil ne s'arrête).
+     */
+    fun onCaptureStopped(fastRestore: Boolean = false) {
         latestTarget.set(null)
         executor.execute {
             closeCommandSocket()
@@ -221,7 +227,7 @@ object ShellyController {
             droppedCommands = 0
             resolvedHost = null
             udpPort = null
-            restoreLightState()
+            restoreLightState(if (fastRestore) FAST_RESTORE_DELAY_MS else RESTORE_DELAY_MS)
         }
     }
 

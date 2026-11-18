@@ -96,53 +96,6 @@ object ShellyApi {
         )
     }
 
-    fun setRgb(
-        address: String,
-        componentId: Int,
-        red: Int,
-        green: Int,
-        blue: Int,
-        brightnessPercent: Int,
-        screenIsBlack: Boolean,
-        transitionDurationSeconds: Double? = TRANSITION_DURATION_SECONDS
-    ) {
-        require(componentId >= 0) { "identifiant de composant RGBCCT invalide" }
-        requestSuccessful(
-            address,
-            "/rpc/RGBCCT.Set",
-            "POST",
-            rgbSetParams(
-                componentId,
-                red,
-                green,
-                blue,
-                brightnessPercent,
-                screenIsBlack,
-                transitionDurationSeconds
-            ).toString()
-        )
-    }
-
-    fun setCct(
-        address: String,
-        componentId: Int,
-        temperatureKelvin: Int,
-        brightnessPercent: Int
-    ) {
-        require(componentId >= 0) { "identifiant de composant RGBCCT invalide" }
-        require(temperatureKelvin in MIN_CCT_KELVIN..MAX_CCT_KELVIN) {
-            "température CCT hors plage"
-        }
-        val params = JSONObject()
-            .put("id", componentId)
-            .put("on", true)
-            .put("mode", "cct")
-            .put("ct", temperatureKelvin)
-            .put("brightness", brightnessPercent.coerceIn(1, 100))
-
-        requestSuccessful(address, "/rpc/RGBCCT.Set", "POST", params.toString())
-    }
-
     private fun findRgbCctComponentId(status: JSONObject): Int? {
         val componentPattern = Pattern.compile("^rgbcct:(\\d+)$")
         val keys = status.keys()
@@ -358,7 +311,4 @@ object ShellyApi {
     }
 
     private const val REQUEST_TIMEOUT_MS = 3_000
-    private const val TRANSITION_DURATION_SECONDS = 0.5
-    private const val MIN_CCT_KELVIN = 2_700
-    private const val MAX_CCT_KELVIN = 6_500
 }

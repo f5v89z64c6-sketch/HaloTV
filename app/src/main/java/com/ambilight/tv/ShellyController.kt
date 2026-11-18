@@ -38,19 +38,19 @@ object ShellyController {
      * Mesuré sur la Multicolor Bulb Gen3 : ≈ 12 commandes/s soutenues ; au-delà,
      * l'ampoule met les commandes en file (réponse 300-600 ms) puis en perd.
      */
-    private const val UDP_START_INTERVAL_MS = 85L
-    private const val UDP_MIN_INTERVAL_MS = 50L
-    private const val UDP_MAX_INTERVAL_MS = 200L
+    private const val UDP_START_INTERVAL_MS = 80L
+    private const val UDP_MIN_INTERVAL_MS = 65L
+    private const val UDP_MAX_INTERVAL_MS = 150L
     /**
      * Temps de réponse moyen au-delà duquel on considère que l'ampoule sature
      * (au repos ≈ 28 ms). Ralentir dès ce signal évite la file d'attente, donc le
      * retard visible de la lumière, bien avant que des commandes soient perdues.
      */
     private const val UDP_CONGESTION_ROUND_TRIP_MS = 70L
-    /** Pas d'accélération quand aucune commande n'est perdue pendant une seconde. */
+    /** En dessous de ce temps de réponse moyen, l'ampoule a de la marge : on accélère. */
+    private const val UDP_FAST_ROUND_TRIP_MS = 45L
+    /** Pas d'accélération par seconde sans saturation. */
     private const val UDP_SPEEDUP_STEP_MS = 5L
-    /** Taux de pertes (en %) au-delà duquel la cadence ralentit (×1,5). */
-    private const val UDP_MAX_LOSS_PERCENT = 5
     /** Une commande sans réponse après ce délai est comptée comme perdue. */
     private const val UDP_LOSS_TIMEOUT_MS = 500L
     private const val UDP_TICK_MS = 250L
@@ -417,16 +417,14 @@ object ShellyController {
             val lossPercent = statsLost * 100 / statsSent
             val previousInterval = udpIntervalMs
             val averageRoundTrip = if (statsAcked > 0) statsRoundTripTotalMs / statsAcked else -1
+            // Seul le temps de réponse sert de signal : quand l'ampoule sature, ses
+            // réponses s'allongent (file d'attente). Les pertes avec réponses rapides
+            // sont des micro-coupures Wi-Fi : ralentir n'y change rien, la dernière
+            // couleur perdue est simplement renvoyée.
             val congested = averageRoundTrip > UDP_CONGESTION_ROUND_TRIP_MS
-            val lossy = statsLost > 0 && lossPercent >= UDP_MAX_LOSS_PERCENT
-            // On n'accélère que si la cadence a vraiment été sollicitée (assez de
-            // commandes dans la seconde) : une scène calme ne prouve rien.
-            val loaded = statsSent * udpIntervalMs >= 1_000L * 3 / 4
-            if (lossy) {
-                udpIntervalMs = (udpIntervalMs * 3 / 2).coerceAtMost(UDP_MAX_INTERVAL_MS)
-            } else if (congested) {
+            if (congested) {
                 udpIntervalMs = (udpIntervalMs * 5 / 4).coerceAtMost(UDP_MAX_INTERVAL_MS)
-            } else if (statsLost == 0 && loaded) {
+            } else if (statsAcked >= 3 && averageRoundTrip in 0..UDP_FAST_ROUND_TRIP_MS) {
                 udpIntervalMs = (udpIntervalMs - UDP_SPEEDUP_STEP_MS).coerceAtLeast(UDP_MIN_INTERVAL_MS)
             }
             Log.i(

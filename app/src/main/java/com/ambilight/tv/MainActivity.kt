@@ -455,6 +455,12 @@ class MainActivity : ComponentActivity() {
         val configStore = ShellyConfigStore(this)
         refreshCapturing()
 
+        // Si l'app a été tuée pendant une capture (« Forcer l'arrêt »…), l'ampoule est
+        // restée sur une couleur de film : on lui rend d'abord son état d'origine.
+        if (!ScreenCaptureService.isRunning) {
+            ShellyController.restorePendingLightState(this)
+        }
+
         // Démarrage automatique de la capture à l'ouverture de l'app, si l'ampoule est
         // configurée et qu'aucune capture ne tourne déjà. Android affiche sa demande
         // d'autorisation (cocher « Ne plus afficher » la rend silencieuse ensuite).

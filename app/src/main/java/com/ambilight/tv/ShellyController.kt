@@ -225,12 +225,30 @@ object ShellyController {
         }
     }
 
-    /** Lit et mémorise l'état de l'ampoule avant que la capture ne la pilote. */
+    /**
+     * Lit et mémorise l'état de l'ampoule avant que la capture ne la pilote.
+     * L'état est aussi enregistré sur disque : si l'app est tuée en pleine capture,
+     * il sera réappliqué au lancement suivant (voir [restorePendingLightState]).
+     */
     private fun saveLightState(host: String, componentId: Int) {
         if (savedLightState?.host == host) return
+        val store = configStore
+        // Un état d'origine jamais restauré (app tuée) reste la référence : l'ampoule
+        // affiche encore une couleur de film, qu'il ne faut pas prendre pour l'original.
+        val pending = store?.loadPendingLightRestore()
+        if (pending != null && pending.host == host && pending.componentId == componentId) {
+            savedLightState = runCatching {
+                SavedLightState(host, componentId, org.json.JSONObject(pending.statusJson))
+            }.getOrNull()
+            if (savedLightState != null) {
+                Log.i(TAG, "État d’origine non restauré retrouvé, conservé : ${pending.statusJson}")
+                return
+            }
+        }
         savedLightState = try {
             val status = ShellyApi.getLightStatus(host, componentId)
             Log.i(TAG, "État de l’ampoule mémorisé avant capture : $status")
+            store?.savePendingLightRestore(host, componentId, status.toString())
             SavedLightState(host, componentId, status)
         } catch (error: Exception) {
             Log.w(TAG, "Impossible de lire l’état de l’ampoule; pas de restauration à l’arrêt", error)
@@ -238,14 +256,43 @@ object ShellyController {
         }
     }
 
+    /**
+     * Au lancement de l'app : si un état d'origine n'a jamais été restauré (app tuée
+     * pendant une capture), le réappliquer. Sans effet si une capture tourne.
+     */
+    fun restorePendingLightState(context: Context) {
+        val store = configStore ?: ShellyConfigStore(context.applicationContext).also {
+            configStore = it
+        }
+        executor.execute {
+            if (resolvedHost != null || savedLightState != null) return@execute
+            val pending = store.loadPendingLightRestore() ?: return@execute
+            Log.i(TAG, "Capture précédente interrompue sans restauration : remise de l’ampoule")
+            savedLightState = runCatching {
+                SavedLightState(
+                    pending.host,
+                    pending.componentId,
+                    org.json.JSONObject(pending.statusJson)
+                )
+            }.getOrNull()
+            if (savedLightState == null) {
+                store.clearPendingLightRestore()
+                return@execute
+            }
+            restoreLightState(delayMs = 0L)
+        }
+    }
+
     /** Remet l'ampoule dans l'état mémorisé au démarrage de la capture. */
-    private fun restoreLightState() {
+    private fun restoreLightState(delayMs: Long = RESTORE_DELAY_MS) {
         val saved = savedLightState ?: return
         savedLightState = null
-        try {
-            Thread.sleep(RESTORE_DELAY_MS)
-        } catch (error: InterruptedException) {
-            Thread.currentThread().interrupt()
+        if (delayMs > 0L) {
+            try {
+                Thread.sleep(delayMs)
+            } catch (error: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
         }
         val params = ShellyApi.restoreParams(
             saved.componentId,
@@ -255,6 +302,7 @@ object ShellyController {
         repeat(2) { attempt ->
             try {
                 ShellyApi.setLight(saved.host, params)
+                configStore?.clearPendingLightRestore()
                 Log.i(TAG, "Ampoule remise dans son état d’avant capture : $params")
                 return
             } catch (error: Exception) {

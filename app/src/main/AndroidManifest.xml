@@ -31,7 +31,19 @@
                 <!-- Fait apparaître l'app dans la rangée d'apps de l'écran d'accueil TV. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
+            <!-- Raccourci « Arrêter la capture » dans l'appui long (si le lanceur le gère). -->
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
         </activity>
+        <!-- Arrêt propre de la capture, sans interface (cible du raccourci). -->
+        <activity
+            android:name=".StopCaptureActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service
             android:name=".ScreenCaptureService"
             android:exported="false" />

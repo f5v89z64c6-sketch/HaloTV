@@ -2,6 +2,8 @@ package com.ambilight.tv
 
 import android.content.Context
 
+data class PendingLightRestore(val host: String, val componentId: Int, val statusJson: String)
+
 class ShellyConfigStore(context: Context) {
     private val preferences =
         context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
@@ -51,6 +53,36 @@ class ShellyConfigStore(context: Context) {
             .apply()
     }
 
+    /**
+     * État de l'ampoule d'avant capture, gardé jusqu'à sa restauration effective.
+     * S'il est encore présent au lancement, c'est que l'app a été tuée en pleine
+     * capture (« Forcer l'arrêt », manque de mémoire…) : il reste à le réappliquer.
+     */
+    fun savePendingLightRestore(host: String, componentId: Int, statusJson: String) {
+        // commit() (synchrone) : l'état doit être sur disque avant de piloter l'ampoule.
+        preferences.edit()
+            .putString(KEY_PENDING_RESTORE_HOST, host)
+            .putInt(KEY_PENDING_RESTORE_COMPONENT_ID, componentId)
+            .putString(KEY_PENDING_RESTORE_STATUS, statusJson)
+            .commit()
+    }
+
+    fun loadPendingLightRestore(): PendingLightRestore? {
+        val host = preferences.getString(KEY_PENDING_RESTORE_HOST, null) ?: return null
+        val status = preferences.getString(KEY_PENDING_RESTORE_STATUS, null) ?: return null
+        val componentId = preferences.getInt(KEY_PENDING_RESTORE_COMPONENT_ID, -1)
+        if (componentId < 0) return null
+        return PendingLightRestore(host, componentId, status)
+    }
+
+    fun clearPendingLightRestore() {
+        preferences.edit()
+            .remove(KEY_PENDING_RESTORE_HOST)
+            .remove(KEY_PENDING_RESTORE_COMPONENT_ID)
+            .remove(KEY_PENDING_RESTORE_STATUS)
+            .commit()
+    }
+
     /** Remet les réglages de rendu (y compris la luminosité maximale) aux valeurs par défaut. */
     fun resetRenderingSettings() {
         preferences.edit()
@@ -95,6 +127,9 @@ class ShellyConfigStore(context: Context) {
         private const val KEY_SATURATION_GAIN_TENTHS = "saturation_gain_tenths"
         private const val KEY_BRIGHT_PIXEL_WEIGHT_POWER = "bright_pixel_weight_power"
         private const val KEY_BRIGHTNESS_GAMMA_TENTHS = "brightness_gamma_tenths"
+        private const val KEY_PENDING_RESTORE_HOST = "pending_restore_host"
+        private const val KEY_PENDING_RESTORE_COMPONENT_ID = "pending_restore_component_id"
+        private const val KEY_PENDING_RESTORE_STATUS = "pending_restore_status"
         private const val PREFERENCES_NAME = "shelly_local_settings"
         private const val KEY_HOST = "host"
         private const val KEY_RGB_CCT_COMPONENT_ID = "rgb_cct_component_id"

@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">TV Ambilight</string>
+    <string name="shortcut_stop_short">Arrêter la capture</string>
+    <string name="shortcut_stop_long">Arrêter la capture et restaurer l’ampoule</string>
 </resources>

@@ -16,6 +16,17 @@ data class ShellyDeviceInfo(
 )
 
 object ShellyApi {
+    /** Port du RPC UDP s'il est activé sur la Shelly (Sys.GetConfig → rpc_udp), sinon null. */
+    fun getUdpRpcPort(address: String): Int? {
+        val config = requestJson(address, "/rpc/Sys.GetConfig")
+        val rpcUdp = config.optJSONObject("rpc_udp") ?: return null
+        if (rpcUdp.isNull("listen_port")) return null
+        return rpcUdp.optInt("listen_port", 0).takeIf { it in 1..65535 }
+    }
+
+    /** Nom d'hôte ou IP seul, sans schéma ni port HTTP. */
+    fun hostName(address: String): String = deviceInfoUri(address).host
+
     fun getDeviceInfo(address: String): ShellyDeviceInfo {
         val deviceInfo = requestJson(address, "/rpc/Shelly.GetDeviceInfo")
         val status = requestJson(address, "/rpc/Shelly.GetStatus")

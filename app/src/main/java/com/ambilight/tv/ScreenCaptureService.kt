@@ -23,6 +23,9 @@ import kotlin.math.roundToInt
 
 private data class Rgb(val red: Int, val green: Int, val blue: Int)
 
+/** Teinte pondérée vers les pixels lumineux, et moyenne simple pour la luminosité. */
+private data class ZoneColor(val hueColor: Rgb, val average: Rgb)
+
 class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var imageReader: ImageReader? = null
@@ -213,12 +216,18 @@ class ScreenCaptureService : Service() {
         val contentBottom = height - cachedBottomBarHeight
         val upperContentHalfBottom = contentTop + (contentBottom - contentTop) / 2
 
-        // Moyenne en lumière linéaire (et non sur les valeurs sRGB), puis ré-encodage
-        // sRGB : une moyenne gamma assombrit et grise la couleur obtenue.
-        fun averageColor(top: Int, bottom: Int): Rgb {
+        // Calculs en lumière linéaire (et non sur les valeurs sRGB), puis ré-encodage sRGB.
+        // - teinte : moyenne pondérée par la luminance de chaque pixel (puissance
+        //   BRIGHT_PIXEL_WEIGHT_POWER), pour privilégier les zones lumineuses ;
+        // - luminosité : moyenne simple de toute la zone (rendu global de la scène).
+        fun analyzeZone(top: Int, bottom: Int): ZoneColor {
             var redTotal = 0f
             var greenTotal = 0f
             var blueTotal = 0f
+            var weightedRed = 0f
+            var weightedGreen = 0f
+            var weightedBlue = 0f
+            var weightTotal = 0f
             var count = 0
             val startY = top.coerceIn(contentTop, contentBottom)
             val endY = bottom.coerceIn(contentTop, contentBottom)
@@ -226,18 +235,38 @@ class ScreenCaptureService : Service() {
                 val rowOffset = y * rowStride
                 for (x in 0 until width) {
                     val offset = rowOffset + x * pixelStride
-                    redTotal += SRGB_TO_LINEAR[channel(offset)]
-                    greenTotal += SRGB_TO_LINEAR[channel(offset + 1)]
-                    blueTotal += SRGB_TO_LINEAR[channel(offset + 2)]
+                    val red = SRGB_TO_LINEAR[channel(offset)]
+                    val green = SRGB_TO_LINEAR[channel(offset + 1)]
+                    val blue = SRGB_TO_LINEAR[channel(offset + 2)]
+                    redTotal += red
+                    greenTotal += green
+                    blueTotal += blue
+                    val luminance = 0.2126f * red + 0.7152f * green + 0.0722f * blue
+                    var weight = luminance
+                    repeat(BRIGHT_PIXEL_WEIGHT_POWER - 1) { weight *= luminance }
+                    weightedRed += red * weight
+                    weightedGreen += green * weight
+                    weightedBlue += blue * weight
+                    weightTotal += weight
                     count++
                 }
             }
-            if (count == 0) return Rgb(0, 0, 0)
-            return Rgb(
+            if (count == 0) return ZoneColor(Rgb(0, 0, 0), Rgb(0, 0, 0))
+            val average = Rgb(
                 linearToSrgb(redTotal / count),
                 linearToSrgb(greenTotal / count),
                 linearToSrgb(blueTotal / count)
             )
+            val hueColor = if (weightTotal > 0f) {
+                Rgb(
+                    linearToSrgb(weightedRed / weightTotal),
+                    linearToSrgb(weightedGreen / weightTotal),
+                    linearToSrgb(weightedBlue / weightTotal)
+                )
+            } else {
+                average
+            }
+            return ZoneColor(hueColor, average)
         }
 
         var blackSampleCount = 0
@@ -260,16 +289,19 @@ class ScreenCaptureService : Service() {
         // Plus de lissage côté application : la transition de l'ampoule, calée sur
         // l'intervalle entre commandes, assure seule la douceur des changements.
         val blackScreenDetected = isEntireContentBlack()
-        val topColor = if (blackScreenDetected) {
-            Rgb(0, 0, 0)
+        val zone = if (blackScreenDetected) {
+            ZoneColor(Rgb(0, 0, 0), Rgb(0, 0, 0))
         } else {
-            averageColor(contentTop, upperContentHalfBottom)
+            analyzeZone(contentTop, upperContentHalfBottom)
         }
+        val topColor = zone.hueColor
+        val average = zone.average
         ShellyController.sendRgb(
             this,
             topColor.red,
             topColor.green,
             topColor.blue,
+            brightnessLevel = maxOf(average.red, average.green, average.blue),
             screenIsBlack = blackScreenDetected
         )
 
@@ -283,7 +315,8 @@ class ScreenCaptureService : Service() {
             Log.i(
                 TAG,
                 "image=" + width + "x" + height +
-                    ", haut=(" + topColor.red + "," + topColor.green + "," + topColor.blue + ")" +
+                    ", teinte=(" + topColor.red + "," + topColor.green + "," + topColor.blue + ")" +
+                    ", moyenne=(" + average.red + "," + average.green + "," + average.blue + ")" +
                     ", écran noir=" + blackScreenDetected +
                     ", points noirs=$blackSampleCount/$BLACK_SCREEN_SAMPLE_COUNT" +
                     ", bandes haut/bas=" + cachedTopBarHeight + "/" + cachedBottomBarHeight +
@@ -368,6 +401,11 @@ class ScreenCaptureService : Service() {
         private const val BLACK_SCREEN_MIN_BLACK_SAMPLES = 560
         private const val CAPTURE_WIDTH = 160
         private const val MIN_BAR_ROWS = 2
+        /**
+         * Poids des pixels lumineux dans le calcul de la teinte : 1 = proportionnel à
+         * la luminance, 2 = au carré (zones claires nettement prioritaires). Minimum 1.
+         */
+        private const val BRIGHT_PIXEL_WEIGHT_POWER = 2
         private val SRGB_TO_LINEAR = FloatArray(256) { index ->
             val value = index / 255.0
             (if (value <= 0.04045) value / 12.92 else ((value + 0.055) / 1.055).pow(2.4)).toFloat()

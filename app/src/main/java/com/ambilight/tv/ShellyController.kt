@@ -4,32 +4,61 @@ import android.content.Context
 import android.os.SystemClock
 import android.util.Log
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+/**
+ * Envoie la couleur courante à la Shelly.
+ *
+ * Transport préféré : RPC UDP (activé sur l'ampoule via Sys.SetConfig rpc_udp). Les
+ * commandes partent sans attendre de réponse ; la cadence s'ajuste toute seule selon
+ * le taux de réponses reçues, pour trouver le maximum que l'ampoule accepte.
+ * Repli : WebSocket avec attente de réponse, si l'UDP n'est pas activé.
+ */
 object ShellyController {
     private const val TAG = "AmbilightShelly"
 
-    /** Intervalle minimal entre deux commandes (100 ms = 10 commandes/s). */
-    private const val MIN_COMMAND_INTERVAL_MS = 100L
-
-    /**
-     * Délai d'attente de la réponse à une commande. Au-delà, la commande est
-     * abandonnée et on passe à la couleur suivante, sans couper la connexion.
-     */
+    // --- WebSocket (repli) ---
+    /** Intervalle entre deux commandes en WebSocket (100 ms = 10 commandes/s). */
+    private const val WEBSOCKET_COMMAND_INTERVAL_MS = 100L
+    /** Délai d'attente d'une réponse WebSocket avant de passer à la couleur suivante. */
     private const val RESPONSE_TIMEOUT_MS = 300L
-
-    /** Nombre de délais dépassés consécutifs avant de rouvrir la connexion. */
+    /** Nombre de délais dépassés consécutifs avant de rouvrir la connexion WebSocket. */
     private const val MAX_CONSECUTIVE_TIMEOUTS = 4
-
     private const val INITIAL_RECONNECT_DELAY_MS = 250L
     private const val MAX_RECONNECT_DELAY_MS = 5_000L
 
+    // --- UDP ---
     /**
-     * Durées de transition essayées dans l'ordre. La plus courte suit le rythme des
-     * commandes; si la Shelly la refuse (erreur -103), on passe à la suivante.
+     * Intervalle de départ, plancher et plafond de la cadence UDP adaptative.
+     * Mesuré sur la Multicolor Bulb Gen3 : ≈ 12 commandes/s soutenues ; au-delà,
+     * l'ampoule met les commandes en file (réponse 300-600 ms) puis en perd.
+     */
+    private const val UDP_START_INTERVAL_MS = 85L
+    private const val UDP_MIN_INTERVAL_MS = 50L
+    private const val UDP_MAX_INTERVAL_MS = 200L
+    /**
+     * Temps de réponse moyen au-delà duquel on considère que l'ampoule sature
+     * (au repos ≈ 28 ms). Ralentir dès ce signal évite la file d'attente, donc le
+     * retard visible de la lumière, bien avant que des commandes soient perdues.
+     */
+    private const val UDP_CONGESTION_ROUND_TRIP_MS = 70L
+    /** Pas d'accélération quand aucune commande n'est perdue pendant une seconde. */
+    private const val UDP_SPEEDUP_STEP_MS = 5L
+    /** Taux de pertes (en %) au-delà duquel la cadence ralentit (×1,5). */
+    private const val UDP_MAX_LOSS_PERCENT = 5
+    /** Une commande sans réponse après ce délai est comptée comme perdue. */
+    private const val UDP_LOSS_TIMEOUT_MS = 500L
+    private const val UDP_TICK_MS = 250L
+
+    /**
+     * Durées de transition essayées dans l'ordre. La Shelly Multicolor Bulb Gen3
+     * impose 0,5 s minimum (erreur -103 en dessous) : la liste reste adaptative au
+     * cas où un futur firmware accepte moins.
      */
     private val TRANSITION_CANDIDATES_SECONDS = doubleArrayOf(0.1, 0.2, 0.3, 0.5)
     private const val RPC_ERROR_INVALID_ARGUMENT = -103
@@ -51,7 +80,7 @@ object ShellyController {
         val screenIsBlack: Boolean
     )
 
-    private val executor = Executors.newSingleThreadExecutor { runnable ->
+    private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "ShellyCommand").apply { isDaemon = true }
     }
     private val latestTarget = AtomicReference<Target?>()
@@ -59,21 +88,44 @@ object ShellyController {
     @Volatile private var configStore: ShellyConfigStore? = null
 
     // État accédé uniquement depuis le thread ShellyCommand.
-    private var commandSocket: ShellyRpcWebSocket? = null
-    private var commandSocketHost: String? = null
     private var lastSuccessfulTarget: Target? = null
     private var lastAttemptAtMs = 0L
+    private var transitionIndex = 0
+    private var resolvedHost: String? = null
+    private var udpPort: Int? = null
+
+    private var commandSocket: ShellyRpcWebSocket? = null
+    private var commandSocketHost: String? = null
     private var consecutiveTimeouts = 0
     private var reconnectDelayMs = 0L
     private var reconnectAtMs = 0L
-    private var transitionIndex = 0
     private var droppedCommands = 0
 
+    private var udp: ShellyRpcUdp? = null
+    private var udpTick: ScheduledFuture<*>? = null
+    private var udpIntervalMs = UDP_START_INTERVAL_MS
+    private val udpPendingTargets = HashMap<Long, Target>()
+    private var lastSentTarget: Target? = null
+    private var lastSentId = 0L
+    private var statsStartMs = 0L
+    private var statsSent = 0
+    private var statsAcked = 0
+    private var statsLost = 0
+    private var statsErrors = 0
+    private var statsRoundTripTotalMs = 0L
+    private var statsRoundTripMaxMs = 0L
+
+    /**
+     * @param red, green, blue couleur à reproduire (seule la teinte et la saturation
+     * comptent : elle est renormalisée après calibration).
+     * @param brightnessLevel niveau 0..255 (encodé sRGB) qui fixe la luminosité.
+     */
     fun sendRgb(
         context: Context,
         red: Int,
         green: Int,
         blue: Int,
+        brightnessLevel: Int,
         screenIsBlack: Boolean
     ) {
         val settings = configStore ?: ShellyConfigStore(context.applicationContext).also {
@@ -84,14 +136,13 @@ object ShellyController {
         if (host.isBlank() || componentId < 0) return
 
         val calibrated = ShellyColorCalibration.correct(red, green, blue)
-        val sourceMaximumChannel = maxOf(red, green, blue).coerceIn(0, 255)
         val calibratedMaximumChannel = maxOf(
             calibrated.red,
             calibrated.green,
             calibrated.blue
         ).coerceIn(0, 255)
         val brightnessPercent = captureBrightnessPercent(
-            sourceMaximumChannel,
+            brightnessLevel,
             settings.loadCaptureMaxBrightnessPercent()
         )
         val outputIsOff = screenIsBlack || brightnessPercent == null
@@ -121,8 +172,8 @@ object ShellyController {
     }
 
     /**
-     * Convertit la valeur maximale d'un canal écran (encodée en gamma) en
-     * luminosité Shelly, proportionnelle à la lumière réellement émise par l'écran.
+     * Convertit un niveau écran (encodé en gamma) en luminosité Shelly,
+     * proportionnelle à la lumière réellement émise par l'écran.
      */
     internal fun captureBrightnessPercent(
         sourceMaximumChannel: Int,
@@ -141,12 +192,15 @@ object ShellyController {
         latestTarget.set(null)
         executor.execute {
             closeCommandSocket()
+            closeUdp()
             lastSuccessfulTarget = null
             lastAttemptAtMs = 0L
             consecutiveTimeouts = 0
             reconnectDelayMs = 0L
             reconnectAtMs = 0L
             droppedCommands = 0
+            resolvedHost = null
+            udpPort = null
         }
     }
 
@@ -160,13 +214,12 @@ object ShellyController {
         try {
             while (true) {
                 var target = latestTarget.getAndSet(null) ?: break
-                if (target == lastSuccessfulTarget) continue
+                resolveTransport(target.host)
+                if (isAlreadyDelivered(target)) continue
 
                 val now = SystemClock.elapsedRealtime()
-                val waitMs = maxOf(
-                    MIN_COMMAND_INTERVAL_MS - (now - lastAttemptAtMs),
-                    reconnectAtMs - now
-                )
+                val intervalMs = if (udpPort != null) udpIntervalMs else WEBSOCKET_COMMAND_INTERVAL_MS
+                val waitMs = maxOf(intervalMs - (now - lastAttemptAtMs), reconnectAtMs - now)
                 if (waitMs > 0L) {
                     try {
                         Thread.sleep(waitMs)
@@ -176,11 +229,11 @@ object ShellyController {
                         return
                     }
                     target = latestTarget.getAndSet(null) ?: target
-                    if (target == lastSuccessfulTarget) continue
+                    if (isAlreadyDelivered(target)) continue
                 }
 
                 lastAttemptAtMs = SystemClock.elapsedRealtime()
-                sendTarget(target)
+                if (udpPort != null) sendTargetUdp(target) else sendTargetWebSocket(target)
             }
         } finally {
             workerScheduled.set(false)
@@ -188,7 +241,181 @@ object ShellyController {
         }
     }
 
-    private fun sendTarget(target: Target) {
+    private fun isAlreadyDelivered(target: Target): Boolean =
+        target == lastSuccessfulTarget ||
+            (udpPort != null && target == lastSentTarget && lastSentId in udpPendingTargets)
+
+    /** Détermine une fois par capture si l'UDP est activé sur l'ampoule. */
+    private fun resolveTransport(host: String) {
+        if (resolvedHost == host) return
+        closeUdp()
+        closeCommandSocket()
+        resolvedHost = host
+        udpPort = try {
+            ShellyApi.getUdpRpcPort(host)
+        } catch (error: Exception) {
+            Log.w(TAG, "Lecture de la config UDP impossible, repli WebSocket", error)
+            null
+        }
+        if (udpPort != null) {
+            Log.i(TAG, "Transport UDP (port $udpPort), cadence de départ ${udpIntervalMs}ms")
+        } else {
+            Log.i(TAG, "RPC UDP non activé sur la Shelly : transport WebSocket")
+        }
+    }
+
+    // ---------------------------------------------------------------- UDP
+
+    private fun sendTargetUdp(target: Target) {
+        val client = try {
+            getUdp(target.host)
+        } catch (error: Exception) {
+            Log.e(TAG, "Ouverture UDP impossible, repli WebSocket", error)
+            udpPort = null
+            requeueIfIdle(target)
+            return
+        }
+        try {
+            val requestId = client.send(
+                "RGBCCT.Set",
+                ShellyApi.rgbSetParams(
+                    target.componentId,
+                    target.red,
+                    target.green,
+                    target.blue,
+                    target.brightnessPercent,
+                    target.screenIsBlack,
+                    transitionDurationSeconds = TRANSITION_CANDIDATES_SECONDS[transitionIndex]
+                )
+            )
+            udpPendingTargets[requestId] = target
+            lastSentTarget = target
+            lastSentId = requestId
+            statsSent++
+        } catch (error: Exception) {
+            Log.e(TAG, "Envoi UDP échoué", error)
+            closeUdp()
+            requeueIfIdle(target)
+        }
+    }
+
+    private fun getUdp(host: String): ShellyRpcUdp {
+        udp?.let { return it }
+        val port = udpPort ?: error("port UDP inconnu")
+        val client = ShellyRpcUdp(ShellyApi.hostName(host), port) { id, roundTripMs, code, message ->
+            executor.execute { onUdpResponse(id, roundTripMs, code, message) }
+        }
+        udp = client
+        udpIntervalMs = UDP_START_INTERVAL_MS
+        resetUdpStats()
+        udpTick = executor.scheduleWithFixedDelay(
+            ::onUdpTick,
+            UDP_TICK_MS,
+            UDP_TICK_MS,
+            TimeUnit.MILLISECONDS
+        )
+        return client
+    }
+
+    private fun onUdpResponse(requestId: Long, roundTripMs: Long, errorCode: Int?, errorMessage: String?) {
+        val target = udpPendingTargets.remove(requestId) ?: return
+        if (errorCode != null) {
+            statsErrors++
+            if (errorCode == RPC_ERROR_INVALID_ARGUMENT &&
+                transitionIndex < TRANSITION_CANDIDATES_SECONDS.lastIndex
+            ) {
+                transitionIndex++
+                Log.w(
+                    TAG,
+                    "Transition refusée par la Shelly ($errorMessage); " +
+                        "essai avec ${TRANSITION_CANDIDATES_SECONDS[transitionIndex]}s"
+                )
+                requeueIfIdle(target)
+                scheduleWorker()
+            } else {
+                Log.e(TAG, "Commande UDP refusée par la Shelly : $errorCode $errorMessage")
+            }
+            return
+        }
+        statsAcked++
+        statsRoundTripTotalMs += roundTripMs
+        if (roundTripMs > statsRoundTripMaxMs) statsRoundTripMaxMs = roundTripMs
+        // Ne pas « reculer » : une réponse tardive à une ancienne commande ne doit pas
+        // faire croire que la couleur actuelle est déjà appliquée.
+        if (requestId == lastSentId) lastSuccessfulTarget = target
+    }
+
+    private fun onUdpTick() {
+        val client = udp ?: return
+        for (id in client.expireUnanswered(UDP_LOSS_TIMEOUT_MS)) {
+            val target = udpPendingTargets.remove(id) ?: continue
+            statsLost++
+            // Dernière couleur perdue et image fixe : on la renvoie, sinon l'ampoule
+            // resterait sur une couleur périmée tant que l'écran ne change pas.
+            if (id == lastSentId) {
+                requeueIfIdle(target)
+                scheduleWorker()
+            }
+        }
+
+        val now = SystemClock.elapsedRealtime()
+        val elapsedMs = now - statsStartMs
+        if (elapsedMs < 1_000L) return
+        if (statsSent > 0) {
+            val lossPercent = statsLost * 100 / statsSent
+            val previousInterval = udpIntervalMs
+            val averageRoundTrip = if (statsAcked > 0) statsRoundTripTotalMs / statsAcked else -1
+            val congested = averageRoundTrip > UDP_CONGESTION_ROUND_TRIP_MS
+            val lossy = statsLost > 0 && lossPercent >= UDP_MAX_LOSS_PERCENT
+            // On n'accélère que si la cadence a vraiment été sollicitée (assez de
+            // commandes dans la seconde) : une scène calme ne prouve rien.
+            val loaded = statsSent * udpIntervalMs >= 1_000L * 3 / 4
+            if (lossy) {
+                udpIntervalMs = (udpIntervalMs * 3 / 2).coerceAtMost(UDP_MAX_INTERVAL_MS)
+            } else if (congested) {
+                udpIntervalMs = (udpIntervalMs * 5 / 4).coerceAtMost(UDP_MAX_INTERVAL_MS)
+            } else if (statsLost == 0 && loaded) {
+                udpIntervalMs = (udpIntervalMs - UDP_SPEEDUP_STEP_MS).coerceAtLeast(UDP_MIN_INTERVAL_MS)
+            }
+            Log.i(
+                TAG,
+                "UDP : envoyées=$statsSent/s, acceptées=$statsAcked, perdues=$statsLost " +
+                    "($lossPercent%), erreurs=$statsErrors, réponse moy=${averageRoundTrip}ms " +
+                    "max=${statsRoundTripMaxMs}ms, intervalle ${previousInterval}→${udpIntervalMs}ms"
+            )
+        }
+        resetUdpStats()
+    }
+
+    private fun resetUdpStats() {
+        statsStartMs = SystemClock.elapsedRealtime()
+        statsSent = 0
+        statsAcked = 0
+        statsLost = 0
+        statsErrors = 0
+        statsRoundTripTotalMs = 0L
+        statsRoundTripMaxMs = 0L
+    }
+
+    private fun closeUdp() {
+        udpTick?.cancel(false)
+        udpTick = null
+        udp?.let {
+            try {
+                it.close()
+            } catch (error: Exception) {
+                Log.w(TAG, "Échec de fermeture UDP", error)
+            }
+        }
+        udp = null
+        udpPendingTargets.clear()
+        lastSentTarget = null
+        lastSentId = 0L
+    }
+
+    // ---------------------------------------------------------------- WebSocket (repli)
+
+    private fun sendTargetWebSocket(target: Target) {
         val transitionSeconds = TRANSITION_CANDIDATES_SECONDS[transitionIndex]
         val socket = try {
             getCommandSocket(target.host)

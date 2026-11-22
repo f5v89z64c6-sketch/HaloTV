@@ -5,7 +5,7 @@ import android.content.pm.PackageManager
 import android.util.Log
 
 /**
- * Détecte si une vidéo 4K est en lecture, sans gêner l'affichage.
+ * Détecte si une vidéo 4K ou protégée (DRM) est en lecture, sans gêner l'affichage.
  *
  * - Toutes les quelques secondes, on lit la liste des décodeurs actifs
  *   (`dumpsys media.resource_manager`) : c'est le serveur média qui répond, le
@@ -18,48 +18,67 @@ import android.util.Log
  * Nécessite la permission android.permission.DUMP, accordée une fois par adb :
  *     adb shell pm grant com.ambilight.tv android.permission.DUMP
  */
+/** Vidéo en lecture : largeur de l'image (0 si inconnue) et protection DRM. */
+internal data class VideoInfo(val width: Int, val protected: Boolean)
+
 internal class VideoFormatDetector {
     private var knownDecoderIds: Set<String> = emptySet()
     private var cachedWidth = 0
 
-    /** Largeur de la vidéo en lecture (0 = aucune vidéo), null si illisible. */
-    fun currentVideoWidth(): Int? {
-        val decoders = activeVideoDecoderIds() ?: return null
+    /**
+     * Vidéo en lecture, ou VideoInfo(0, false) s'il n'y en a pas ; null si illisible.
+     * Une vidéo protégée (Netflix, Prime Video, Molotov…) passe par un décodeur
+     * « sécurisé » : sa taille n'est pas lisible (et inutile), seul le drapeau compte.
+     */
+    fun currentVideo(): VideoInfo? {
+        val decoders = activeVideoDecoders() ?: return null
         if (decoders.isEmpty()) {
             knownDecoderIds = emptySet()
             cachedWidth = 0
-            return 0
+            return VideoInfo(0, false)
         }
-        if (decoders != knownDecoderIds) {
+        if (decoders.values.any { it }) return VideoInfo(0, true)
+        if (decoders.keys != knownDecoderIds) {
             // Nouveau décodeur : laisser à la vidéo le temps d'afficher sa première image.
             val width = largestVideoLayerWidth() ?: return null
-            if (width == 0) return 0 // pas encore d'image : on réessaiera au prochain tour
-            knownDecoderIds = decoders
+            if (width == 0) return VideoInfo(0, false) // pas encore d'image : on réessaiera
+            knownDecoderIds = decoders.keys
             cachedWidth = width
-            Log.i(TAG, "Nouvelle vidéo : largeur $width (décodeurs $decoders)")
+            Log.i(TAG, "Nouvelle vidéo : largeur $width (décodeurs ${decoders.keys})")
         }
-        return cachedWidth
+        return VideoInfo(cachedWidth, false)
     }
 
-    /** Identifiants des clients décodeurs vidéo actifs, null si illisible. */
-    private fun activeVideoDecoderIds(): Set<String>? {
+    /** Décodeurs vidéo actifs : identifiant → décodeur sécurisé (DRM) ; null si illisible. */
+    private fun activeVideoDecoders(): Map<String, Boolean>? {
         val output = run("dumpsys", "media.resource_manager") ?: return null
-        val ids = mutableSetOf<String>()
+        val decoders = mutableMapOf<String, Boolean>()
         var currentId: String? = null
+        var currentIsVideo = false
         for (line in output) {
             val trimmed = line.trim()
             if (trimmed.startsWith("Events logs")) break
-            if (trimmed.startsWith("Id:")) {
-                currentId = trimmed.removePrefix("Id:").trim()
-                continue
+            when {
+                trimmed.startsWith("Id:") -> {
+                    currentId = trimmed.removePrefix("Id:").trim()
+                    currentIsVideo = false
+                }
+                trimmed.startsWith("Name:") -> {
+                    val name = trimmed.lowercase()
+                    currentIsVideo = name.contains("video.decoder") ||
+                        (name.contains(".video.") && !name.contains("encoder"))
+                    val id = currentId
+                    if (currentIsVideo && id != null) {
+                        decoders[id] = name.contains(".secure")
+                    }
+                }
+                // Ressource « secure-codec/... » (mais pas « non-secure-codec ») : DRM.
+                currentIsVideo && trimmed.startsWith("secure-codec") -> {
+                    currentId?.let { decoders[it] = true }
+                }
             }
-            if (!trimmed.startsWith("Name:")) continue
-            val name = trimmed.lowercase()
-            val isVideoDecoder = name.contains("video.decoder") ||
-                (name.contains(".video.") && !name.contains("encoder"))
-            if (isVideoDecoder) currentId?.let { ids += it }
         }
-        return ids
+        return decoders
     }
 
     /** Largeur du plus grand tampon des calques vidéo (« SurfaceView »), null si illisible. */

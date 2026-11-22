@@ -310,5 +310,22 @@ object ShellyApi {
         return params
     }
 
+    /** Blanc (mode CCT) : température en kelvins, luminosité en %. */
+    internal fun cctSetParams(
+        componentId: Int,
+        temperatureKelvin: Int,
+        brightnessPercent: Int,
+        transitionDurationSeconds: Double?
+    ): JSONObject {
+        val params = JSONObject()
+            .put("id", componentId)
+            .put("on", true)
+            .put("mode", "cct")
+            .put("ct", temperatureKelvin.coerceIn(2_700, 6_500))
+            .put("brightness", brightnessPercent.coerceIn(1, 100))
+        transitionDurationSeconds?.let { params.put("transition_duration", it) }
+        return params
+    }
+
     private const val REQUEST_TIMEOUT_MS = 3_000
 }

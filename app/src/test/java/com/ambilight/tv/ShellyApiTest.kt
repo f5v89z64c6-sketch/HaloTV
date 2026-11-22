@@ -43,4 +43,19 @@ class ShellyApiTest {
         assertEquals(65, params.getInt("brightness"))
         assertEquals(0.5, params.getDouble("transition_duration"), 0.0)
     }
+
+    @Test
+    fun cctPayloadSetsWarmWhiteAndClampsTemperature() {
+        val params = ShellyApi.cctSetParams(
+            componentId = 0,
+            temperatureKelvin = 2_000,
+            brightnessPercent = 35,
+            transitionDurationSeconds = 0.5
+        )
+
+        assertEquals(true, params.getBoolean("on"))
+        assertEquals("cct", params.getString("mode"))
+        assertEquals(2_700, params.getInt("ct"))
+        assertEquals(35, params.getInt("brightness"))
+    }
 }

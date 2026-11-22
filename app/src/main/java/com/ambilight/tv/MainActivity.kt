@@ -317,6 +317,7 @@ private fun SettingsScreen(
     var brightWeight by remember { mutableStateOf(configStore.loadBrightPixelWeightPower()) }
     var gamma by remember { mutableStateOf(configStore.loadBrightnessGammaTenths()) }
     var capture4kFps by remember { mutableStateOf(configStore.loadCapture4kFps()) }
+    var drmBrightness by remember { mutableStateOf(configStore.loadDrmBrightnessPercent()) }
     val firstFocus = remember { FocusRequester() }
 
     LaunchedEffect(firstFocus) {
@@ -403,6 +404,18 @@ private fun SettingsScreen(
                     configStore.saveCapture4kFps(it)
                 }
             )
+            SettingSlider(
+                title = "Lumière pendant les vidéos protégées",
+                valueText = if (drmBrightness == 0) "éteinte" else "blanc chaud $drmBrightness %",
+                description = "Netflix, Prime Video, Molotov… bloquent la capture d’écran (image noire). Pendant ces vidéos, l’ampoule passe en blanc chaud fixe à cette luminosité.",
+                value = drmBrightness,
+                range = 0..100,
+                stepSize = 5,
+                onValueChange = {
+                    drmBrightness = it
+                    configStore.saveDrmBrightnessPercent(it)
+                }
+            )
             FocusVisibleButton(
                 onClick = {
                     configStore.resetRenderingSettings()
@@ -411,6 +424,7 @@ private fun SettingsScreen(
                     brightWeight = configStore.loadBrightPixelWeightPower()
                     gamma = configStore.loadBrightnessGammaTenths()
                     capture4kFps = configStore.loadCapture4kFps()
+                    drmBrightness = configStore.loadDrmBrightnessPercent()
                 },
                 modifier = Modifier.padding(top = 24.dp)
             ) {

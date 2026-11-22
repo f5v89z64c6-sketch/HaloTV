@@ -95,6 +95,14 @@ class ShellyConfigStore(context: Context) {
         preferences.edit().putInt(KEY_CAPTURE_4K_FPS, value.coerceIn(CAPTURE_4K_FPS_RANGE)).apply()
     }
 
+    /** Luminosité du blanc chaud pendant une vidéo protégée (DRM), en % (0 = éteinte). */
+    fun loadDrmBrightnessPercent(): Int =
+        preferences.getInt(KEY_DRM_BRIGHTNESS, DEFAULT_DRM_BRIGHTNESS).coerceIn(0, 100)
+
+    fun saveDrmBrightnessPercent(value: Int) {
+        preferences.edit().putInt(KEY_DRM_BRIGHTNESS, value.coerceIn(0, 100)).apply()
+    }
+
     /** Remet les réglages de rendu (y compris la luminosité maximale) aux valeurs par défaut. */
     fun resetRenderingSettings() {
         preferences.edit()
@@ -103,6 +111,7 @@ class ShellyConfigStore(context: Context) {
             .remove(KEY_BRIGHT_PIXEL_WEIGHT_POWER)
             .remove(KEY_BRIGHTNESS_GAMMA_TENTHS)
             .remove(KEY_CAPTURE_4K_FPS)
+            .remove(KEY_DRM_BRIGHTNESS)
             .apply()
     }
 
@@ -139,6 +148,10 @@ class ShellyConfigStore(context: Context) {
         const val DEFAULT_CAPTURE_4K_FPS = 0
         val CAPTURE_4K_FPS_RANGE = 0..15
         private const val KEY_CAPTURE_4K_FPS = "capture_4k_fps"
+        const val DEFAULT_DRM_BRIGHTNESS = 35
+        /** Blanc légèrement chaud utilisé pendant les vidéos protégées. */
+        const val DRM_WHITE_KELVIN = 3_000
+        private const val KEY_DRM_BRIGHTNESS = "drm_brightness"
         const val DEFAULT_SATURATION_GAIN_TENTHS = 10
         val SATURATION_GAIN_TENTHS_RANGE = 5..20
         const val DEFAULT_BRIGHT_PIXEL_WEIGHT_POWER = 2

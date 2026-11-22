@@ -123,6 +123,8 @@ class ScreenCaptureService : Service() {
 
     /** Largeur de la vidéo affichée (0 = aucune vidéo ou détection indisponible). */
     @Volatile private var videoWidth = 0
+    /** Vidéo protégée (DRM) en lecture : invisible pour la capture (image noire). */
+    @Volatile private var protectedVideoPlaying = false
     private var videoDetection: java.util.concurrent.ScheduledExecutorService? = null
 
     /**
@@ -132,7 +134,7 @@ class ScreenCaptureService : Service() {
     private fun startVideoDetection() {
         val detector = VideoFormatDetector()
         if (!VideoFormatDetector.hasPermission(this)) {
-            Log.i(TAG, "Détection 4K inactive (permission DUMP non accordée)")
+            Log.i(TAG, "Détection 4K / DRM inactive (permission DUMP non accordée)")
             return
         }
         videoDetection = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
@@ -142,7 +144,20 @@ class ScreenCaptureService : Service() {
             }
         }.also { executor ->
             executor.scheduleWithFixedDelay({
-                val width = detector.currentVideoWidth() ?: 0
+                val video = detector.currentVideo() ?: VideoInfo(0, false)
+                if (video.protected != protectedVideoPlaying) {
+                    protectedVideoPlaying = video.protected
+                    Log.i(
+                        TAG,
+                        if (video.protected) {
+                            "Vidéo protégée (DRM) détectée : capture en pause, blanc chaud à " +
+                                settings.loadDrmBrightnessPercent() + " %"
+                        } else {
+                            "Fin de vidéo protégée : reprise de la capture"
+                        }
+                    )
+                }
+                val width = video.width
                 val was4k = videoWidth >= VIDEO_4K_MIN_WIDTH
                 val is4k = width >= VIDEO_4K_MIN_WIDTH
                 videoWidth = width
@@ -179,8 +194,22 @@ class ScreenCaptureService : Service() {
     private val pollFrame: Runnable = object : Runnable {
         override fun run() {
             val startedAt = android.os.SystemClock.elapsedRealtime()
+            val protectedVideo = protectedVideoPlaying
             val playing4k = videoWidth >= VIDEO_4K_MIN_WIDTH
-            val fps4k = if (playing4k) settings.loadCapture4kFps() else -1
+            // Vidéo DRM : la capture ne verrait qu'une image noire, on la met en pause
+            // (comme le mode « pause » 4K) et l'ampoule passe en blanc chaud fixe.
+            val fps4k = when {
+                protectedVideo -> 0
+                playing4k -> settings.loadCapture4kFps()
+                else -> -1
+            }
+            if (protectedVideo) {
+                ShellyController.sendWhite(
+                    this@ScreenCaptureService,
+                    ShellyConfigStore.DRM_WHITE_KELVIN,
+                    settings.loadDrmBrightnessPercent()
+                )
+            }
             synchronized(captureLock) {
                 if (stopped) return
                 // Vidéo 4K et réglage « pause » : l'écran virtuel est supprimé (le
@@ -189,7 +218,7 @@ class ScreenCaptureService : Service() {
                     if (virtualDisplay != null) {
                         virtualDisplay?.release()
                         virtualDisplay = null
-                        Log.i(TAG, "Pause pendant la vidéo 4K : écran virtuel supprimé")
+                        Log.i(TAG, "Capture en pause (vidéo 4K ou protégée) : écran virtuel supprimé")
                     }
                 } else if (virtualDisplay == null) {
                     createDisplay()

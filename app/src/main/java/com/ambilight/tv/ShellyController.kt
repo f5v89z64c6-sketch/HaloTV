@@ -91,8 +91,56 @@ object ShellyController {
         val green: Int,
         val blue: Int,
         val brightnessPercent: Int,
-        val screenIsBlack: Boolean
+        val screenIsBlack: Boolean,
+        /** > 0 : blanc fixe à cette température (mode CCT) au lieu d'une couleur RGB. */
+        val whiteKelvin: Int = 0
     )
+
+    private fun commandParams(target: Target, transitionSeconds: Double): org.json.JSONObject =
+        if (target.whiteKelvin > 0 && !target.screenIsBlack) {
+            ShellyApi.cctSetParams(
+                target.componentId,
+                target.whiteKelvin,
+                target.brightnessPercent,
+                transitionSeconds
+            )
+        } else {
+            ShellyApi.rgbSetParams(
+                target.componentId,
+                target.red,
+                target.green,
+                target.blue,
+                target.brightnessPercent,
+                target.screenIsBlack,
+                transitionDurationSeconds = transitionSeconds
+            )
+        }
+
+    /**
+     * Éclairage fixe en blanc (ex. pendant une vidéo protégée par DRM, invisible pour
+     * la capture). Luminosité 0 = ampoule éteinte.
+     */
+    fun sendWhite(context: Context, temperatureKelvin: Int, brightnessPercent: Int) {
+        val settings = configStore ?: ShellyConfigStore(context.applicationContext).also {
+            configStore = it
+        }
+        val host = settings.loadHost()
+        val componentId = settings.loadRgbCctComponentId()
+        if (host.isBlank() || componentId < 0) return
+        latestTarget.set(
+            Target(
+                host = host,
+                componentId = componentId,
+                red = 0,
+                green = 0,
+                blue = 0,
+                brightnessPercent = brightnessPercent.coerceIn(1, 100),
+                screenIsBlack = brightnessPercent <= 0,
+                whiteKelvin = temperatureKelvin
+            )
+        )
+        scheduleWorker()
+    }
 
     private val executor = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "ShellyCommand").apply { isDaemon = true }
@@ -399,15 +447,7 @@ object ShellyController {
         try {
             val requestId = client.send(
                 "RGBCCT.Set",
-                ShellyApi.rgbSetParams(
-                    target.componentId,
-                    target.red,
-                    target.green,
-                    target.blue,
-                    target.brightnessPercent,
-                    target.screenIsBlack,
-                    transitionDurationSeconds = TRANSITION_CANDIDATES_SECONDS[transitionIndex]
-                )
+                commandParams(target, TRANSITION_CANDIDATES_SECONDS[transitionIndex])
             )
             udpPendingTargets[requestId] = target
             lastSentTarget = target
@@ -546,15 +586,7 @@ object ShellyController {
         try {
             socket.call(
                 "RGBCCT.Set",
-                ShellyApi.rgbSetParams(
-                    target.componentId,
-                    target.red,
-                    target.green,
-                    target.blue,
-                    target.brightnessPercent,
-                    target.screenIsBlack,
-                    transitionDurationSeconds = transitionSeconds
-                ),
+                commandParams(target, transitionSeconds),
                 timeoutMilliseconds = RESPONSE_TIMEOUT_MS
             )
             lastSuccessfulTarget = target

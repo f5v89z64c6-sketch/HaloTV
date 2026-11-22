@@ -425,7 +425,7 @@ private fun SettingsScreen(
                     drmKelvin < 5_000 -> "neutre"
                     else -> "froid"
                 },
-                description = "À faible luminosité, un blanc chaud paraît orangé : monter vers 3500-4000 K donne un blanc plus neutre. S’applique en direct pendant la vidéo.",
+                description = "À faible luminosité, l’ampoule tire vers l’orange : 5000 K y donne un blanc correct. S’applique en direct pendant la vidéo.",
                 value = drmKelvin,
                 range = ShellyConfigStore.DRM_WHITE_KELVIN_RANGE,
                 stepSize = 100,

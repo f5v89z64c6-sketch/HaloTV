@@ -161,8 +161,12 @@ class ShellyConfigStore(context: Context) {
         val CAPTURE_4K_FPS_RANGE = 0..15
         private const val KEY_CAPTURE_4K_FPS = "capture_4k_fps"
         const val DEFAULT_DRM_BRIGHTNESS = 35
-        /** Blanc légèrement chaud par défaut pendant les vidéos protégées. */
-        const val DEFAULT_DRM_WHITE_KELVIN = 3_000
+        /**
+         * Blanc par défaut pendant les vidéos protégées : 5000 K. À faible luminosité
+         * (~10 %), les LED de l'ampoule dérivent vers l'orange ; 3000-4000 K y
+         * paraissaient orange, 5000 K donne un blanc correct (réglé à l'œil).
+         */
+        const val DEFAULT_DRM_WHITE_KELVIN = 5_000
         /** Plage de l'ampoule Shelly en mode blanc (CCT). */
         val DRM_WHITE_KELVIN_RANGE = 2_700..6_500
         private const val KEY_DRM_WHITE_KELVIN = "drm_white_kelvin"

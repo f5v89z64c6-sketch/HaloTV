@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- App Android TV : pas d'écran tactile requis, compatible lanceur TV (leanback). -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -9,6 +10,12 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Garder l'appareil éveillé le temps de restaurer l'ampoule à la mise en veille. -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Lecture de la taille de la vidéo affichée (détection 4K). Permission de
+         développement : à accorder une fois avec
+         adb shell pm grant com.ambilight.tv android.permission.DUMP -->
+    <uses-permission
+        android:name="android.permission.DUMP"
+        tools:ignore="ProtectedPermissions" />
 
     <application
         android:allowBackup="true"

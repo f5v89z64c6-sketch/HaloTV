@@ -34,6 +34,9 @@ class ScreenCaptureService : Service() {
     private var projection: MediaProjection? = null
     private var imageReader: ImageReader? = null
     private var virtualDisplay: VirtualDisplay? = null
+    private var displayWidth = 0
+    private var displayHeight = 0
+    private var displayDensity = 0
     private var workerThread: HandlerThread? = null
     private var frameCount = 0L
     private var intervalFrames = 0
@@ -43,6 +46,7 @@ class ScreenCaptureService : Service() {
     private var cachedTopBarHeight = 0
     private var cachedBottomBarHeight = 0
     private var frameBytes: ByteArray? = null
+    private var captureHandler: Handler? = null
     private val settings by lazy { ShellyConfigStore(applicationContext) }
     private var analysisStartNs = 0L
 
@@ -88,33 +92,22 @@ class ScreenCaptureService : Service() {
             workerThread = HandlerThread("AmbilightCapture").apply { start() }
             val handler = Handler(workerThread!!.looper)
             imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-            imageReader!!.setOnImageAvailableListener({ reader ->
-                synchronized(captureLock) {
-                    val image = reader.acquireLatestImage() ?: return@synchronized
-                    try {
-                        if (!stopped) {
-                            analysisStartNs = System.nanoTime()
-                            analyze(image)
-                        }
-                    } finally {
-                        image.close()
-                    }
-                }
-            }, handler)
+            // Pas d'écoute à chaque image : on lit la plus récente à la cadence de
+            // l'ampoule (voir pollFrame). Entre deux lectures, les 2 tampons restent
+            // occupés et le système saute les recopies de l'écran (4K HDR comprise),
+            // au lieu de les refaire à chaque image du film. Approche reprise de
+            // hyperion-android-reborn (HyperionScreenEncoder).
+            captureHandler = handler
 
             projection!!.registerCallback(projectionCallback, handler)
-            virtualDisplay = projection!!.createVirtualDisplay(
-                "TVAmbilightCapture",
-                width,
-                height,
-                density,
-                DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
-                imageReader!!.surface,
-                null,
-                handler
-            )
+            displayWidth = width
+            displayHeight = height
+            displayDensity = density
+            createDisplay()
+            handler.post(pollFrame)
             isRunning = true
             registerPowerReceiver()
+            startVideoDetection()
             Log.i(
                 TAG,
                 "Capture démarrée : écran ${metrics.widthPixels}x${metrics.heightPixels}, " +
@@ -126,6 +119,105 @@ class ScreenCaptureService : Service() {
             stopSelf()
         }
         return START_NOT_STICKY
+    }
+
+    /** Largeur de la vidéo affichée (0 = aucune vidéo ou détection indisponible). */
+    @Volatile private var videoWidth = 0
+    private var videoDetection: java.util.concurrent.ScheduledExecutorService? = null
+
+    /**
+     * Toutes les 3 s, regarde si une vidéo 4K est affichée (voir [VideoFormatDetector]).
+     * Sans la permission DUMP, rien ne change : la capture suit l'ampoule.
+     */
+    private fun startVideoDetection() {
+        val detector = VideoFormatDetector()
+        if (!VideoFormatDetector.hasPermission(this)) {
+            Log.i(TAG, "Détection 4K inactive (permission DUMP non accordée)")
+            return
+        }
+        videoDetection = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
+            Thread(r, "AmbilightVideoDetect").apply {
+                isDaemon = true
+                priority = Thread.MIN_PRIORITY
+            }
+        }.also { executor ->
+            executor.scheduleWithFixedDelay({
+                val width = detector.currentVideoWidth() ?: 0
+                val was4k = videoWidth >= VIDEO_4K_MIN_WIDTH
+                val is4k = width >= VIDEO_4K_MIN_WIDTH
+                videoWidth = width
+                if (is4k != was4k) {
+                    Log.i(
+                        TAG,
+                        if (is4k) {
+                            "Vidéo 4K détectée (largeur $width) : capture à " +
+                                settings.loadCapture4kFps() + "/s (0 = pause)"
+                        } else {
+                            "Fin de vidéo 4K : capture calée sur l’ampoule"
+                        }
+                    )
+                }
+            }, 0L, VIDEO_DETECTION_PERIOD_MS, java.util.concurrent.TimeUnit.MILLISECONDS)
+        }
+    }
+
+    /** Crée l'écran virtuel qui reçoit la recopie (réduite) de l'écran. */
+    private fun createDisplay() {
+        val reader = imageReader ?: return
+        virtualDisplay = projection?.createVirtualDisplay(
+            "TVAmbilightCapture",
+            displayWidth,
+            displayHeight,
+            displayDensity,
+            DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
+            reader.surface,
+            null,
+            captureHandler
+        )
+    }
+
+    private val pollFrame: Runnable = object : Runnable {
+        override fun run() {
+            val startedAt = android.os.SystemClock.elapsedRealtime()
+            val playing4k = videoWidth >= VIDEO_4K_MIN_WIDTH
+            val fps4k = if (playing4k) settings.loadCapture4kFps() else -1
+            synchronized(captureLock) {
+                if (stopped) return
+                // Vidéo 4K et réglage « pause » : l'écran virtuel est supprimé (le
+                // système n'a plus aucun second écran à composer), puis recréé ensuite.
+                if (fps4k == 0) {
+                    if (virtualDisplay != null) {
+                        virtualDisplay?.release()
+                        virtualDisplay = null
+                        Log.i(TAG, "Pause pendant la vidéo 4K : écran virtuel supprimé")
+                    }
+                } else if (virtualDisplay == null) {
+                    createDisplay()
+                    Log.i(TAG, "Reprise de la capture : écran virtuel recréé")
+                }
+                val image = if (fps4k == 0) null else try {
+                    imageReader?.acquireLatestImage()
+                } catch (error: IllegalStateException) {
+                    null
+                }
+                if (image != null) {
+                    try {
+                        analysisStartNs = System.nanoTime()
+                        analyze(image)
+                    } finally {
+                        image.close()
+                    }
+                }
+            }
+            val elapsed = android.os.SystemClock.elapsedRealtime() - startedAt
+            val intervalMs = when {
+                fps4k == 0 -> PAUSED_POLL_MS
+                fps4k > 0 -> 1_000L / fps4k
+                else -> ShellyController.currentCommandIntervalMs()
+            }
+            val delayMs = (intervalMs - elapsed).coerceAtLeast(1L)
+            captureHandler?.postDelayed(this, delayMs)
+        }
     }
 
     private fun analyze(image: Image) {
@@ -411,6 +503,10 @@ class ScreenCaptureService : Service() {
                 powerReceiverRegistered = false
             }
             ShellyController.onCaptureStopped(fastRestore)
+            videoDetection?.shutdownNow()
+            videoDetection = null
+            captureHandler?.removeCallbacks(pollFrame)
+            captureHandler = null
             virtualDisplay?.release()
             virtualDisplay = null
             imageReader?.setOnImageAvailableListener(null, null)
@@ -446,6 +542,10 @@ class ScreenCaptureService : Service() {
             BLACK_SCREEN_SAMPLE_COLUMNS * BLACK_SCREEN_SAMPLE_ROWS
         private const val BLACK_SCREEN_MIN_BLACK_SAMPLES = 560
         private const val CAPTURE_WIDTH = 160
+        /** Largeur à partir de laquelle une vidéo est considérée comme 4K. */
+        private const val VIDEO_4K_MIN_WIDTH = 2560
+        private const val VIDEO_DETECTION_PERIOD_MS = 3_000L
+        private const val PAUSED_POLL_MS = 500L
         private const val RESTORE_WAKE_LOCK_MS = 5_000L
         private const val MIN_BAR_ROWS = 2
         private val SRGB_TO_LINEAR = FloatArray(256) { index ->

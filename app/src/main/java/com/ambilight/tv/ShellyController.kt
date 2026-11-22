@@ -107,7 +107,7 @@ object ShellyController {
     private var transitionIndex = 0
     private var resolvedHost: String? = null
     private var savedLightState: SavedLightState? = null
-    private var udpPort: Int? = null
+    @Volatile private var udpPort: Int? = null
 
     private var commandSocket: ShellyRpcWebSocket? = null
     private var commandSocketHost: String? = null
@@ -118,7 +118,7 @@ object ShellyController {
 
     private var udp: ShellyRpcUdp? = null
     private var udpTick: ScheduledFuture<*>? = null
-    private var udpIntervalMs = UDP_START_INTERVAL_MS
+    @Volatile private var udpIntervalMs = UDP_START_INTERVAL_MS
     private val udpPendingTargets = HashMap<Long, Target>()
     private var lastSentTarget: Target? = null
     private var lastSentId = 0L
@@ -191,6 +191,13 @@ object ShellyController {
         )
         scheduleWorker()
     }
+
+    /**
+     * Intervalle actuel entre deux commandes envoyées à l'ampoule : la capture s'y cale
+     * pour ne lire l'écran qu'au rythme où l'ampoule peut suivre.
+     */
+    fun currentCommandIntervalMs(): Long =
+        if (udpPort != null) udpIntervalMs else WEBSOCKET_COMMAND_INTERVAL_MS
 
     /**
      * Convertit un niveau écran (encodé en gamma) en luminosité Shelly,

@@ -316,6 +316,7 @@ private fun SettingsScreen(
     var saturationGain by remember { mutableStateOf(configStore.loadSaturationGainTenths()) }
     var brightWeight by remember { mutableStateOf(configStore.loadBrightPixelWeightPower()) }
     var gamma by remember { mutableStateOf(configStore.loadBrightnessGammaTenths()) }
+    var capture4kFps by remember { mutableStateOf(configStore.loadCapture4kFps()) }
     val firstFocus = remember { FocusRequester() }
 
     LaunchedEffect(firstFocus) {
@@ -390,6 +391,18 @@ private fun SettingsScreen(
                     configStore.saveBrightnessGammaTenths(it)
                 }
             )
+            SettingSlider(
+                title = "Fréquence de capture en 4K",
+                valueText = if (capture4kFps == 0) "pause" else "$capture4kFps / s",
+                description = "Recopies de l’écran par seconde quand une vidéo 4K est détectée. Sur cette TV, toute recopie fait saccader un film 4K : pause (conseillé) = film fluide, l’ampoule garde sa couleur pendant le film.",
+                value = capture4kFps,
+                range = ShellyConfigStore.CAPTURE_4K_FPS_RANGE,
+                stepSize = 1,
+                onValueChange = {
+                    capture4kFps = it
+                    configStore.saveCapture4kFps(it)
+                }
+            )
             FocusVisibleButton(
                 onClick = {
                     configStore.resetRenderingSettings()
@@ -397,6 +410,7 @@ private fun SettingsScreen(
                     saturationGain = configStore.loadSaturationGainTenths()
                     brightWeight = configStore.loadBrightPixelWeightPower()
                     gamma = configStore.loadBrightnessGammaTenths()
+                    capture4kFps = configStore.loadCapture4kFps()
                 },
                 modifier = Modifier.padding(top = 24.dp)
             ) {

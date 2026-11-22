@@ -206,7 +206,7 @@ class ScreenCaptureService : Service() {
             if (protectedVideo) {
                 ShellyController.sendWhite(
                     this@ScreenCaptureService,
-                    ShellyConfigStore.DRM_WHITE_KELVIN,
+                    settings.loadDrmWhiteKelvin(),
                     settings.loadDrmBrightnessPercent()
                 )
             }

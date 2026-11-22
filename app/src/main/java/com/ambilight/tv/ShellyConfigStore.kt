@@ -103,6 +103,17 @@ class ShellyConfigStore(context: Context) {
         preferences.edit().putInt(KEY_DRM_BRIGHTNESS, value.coerceIn(0, 100)).apply()
     }
 
+    /** Température du blanc pendant une vidéo protégée (DRM), en kelvins. */
+    fun loadDrmWhiteKelvin(): Int =
+        preferences.getInt(KEY_DRM_WHITE_KELVIN, DEFAULT_DRM_WHITE_KELVIN)
+            .coerceIn(DRM_WHITE_KELVIN_RANGE)
+
+    fun saveDrmWhiteKelvin(value: Int) {
+        preferences.edit()
+            .putInt(KEY_DRM_WHITE_KELVIN, value.coerceIn(DRM_WHITE_KELVIN_RANGE))
+            .apply()
+    }
+
     /** Remet les réglages de rendu (y compris la luminosité maximale) aux valeurs par défaut. */
     fun resetRenderingSettings() {
         preferences.edit()
@@ -112,6 +123,7 @@ class ShellyConfigStore(context: Context) {
             .remove(KEY_BRIGHTNESS_GAMMA_TENTHS)
             .remove(KEY_CAPTURE_4K_FPS)
             .remove(KEY_DRM_BRIGHTNESS)
+            .remove(KEY_DRM_WHITE_KELVIN)
             .apply()
     }
 
@@ -149,8 +161,11 @@ class ShellyConfigStore(context: Context) {
         val CAPTURE_4K_FPS_RANGE = 0..15
         private const val KEY_CAPTURE_4K_FPS = "capture_4k_fps"
         const val DEFAULT_DRM_BRIGHTNESS = 35
-        /** Blanc légèrement chaud utilisé pendant les vidéos protégées. */
-        const val DRM_WHITE_KELVIN = 3_000
+        /** Blanc légèrement chaud par défaut pendant les vidéos protégées. */
+        const val DEFAULT_DRM_WHITE_KELVIN = 3_000
+        /** Plage de l'ampoule Shelly en mode blanc (CCT). */
+        val DRM_WHITE_KELVIN_RANGE = 2_700..6_500
+        private const val KEY_DRM_WHITE_KELVIN = "drm_white_kelvin"
         private const val KEY_DRM_BRIGHTNESS = "drm_brightness"
         const val DEFAULT_SATURATION_GAIN_TENTHS = 10
         val SATURATION_GAIN_TENTHS_RANGE = 5..20

@@ -318,6 +318,7 @@ private fun SettingsScreen(
     var gamma by remember { mutableStateOf(configStore.loadBrightnessGammaTenths()) }
     var capture4kFps by remember { mutableStateOf(configStore.loadCapture4kFps()) }
     var drmBrightness by remember { mutableStateOf(configStore.loadDrmBrightnessPercent()) }
+    var drmKelvin by remember { mutableStateOf(configStore.loadDrmWhiteKelvin()) }
     val firstFocus = remember { FocusRequester() }
 
     LaunchedEffect(firstFocus) {
@@ -416,6 +417,23 @@ private fun SettingsScreen(
                     configStore.saveDrmBrightnessPercent(it)
                 }
             )
+            SettingSlider(
+                title = "Teinte du blanc (vidéos protégées)",
+                valueText = "$drmKelvin K · " + when {
+                    drmKelvin < 3_200 -> "très chaud"
+                    drmKelvin < 4_000 -> "chaud"
+                    drmKelvin < 5_000 -> "neutre"
+                    else -> "froid"
+                },
+                description = "À faible luminosité, un blanc chaud paraît orangé : monter vers 3500-4000 K donne un blanc plus neutre. S’applique en direct pendant la vidéo.",
+                value = drmKelvin,
+                range = ShellyConfigStore.DRM_WHITE_KELVIN_RANGE,
+                stepSize = 100,
+                onValueChange = {
+                    drmKelvin = it
+                    configStore.saveDrmWhiteKelvin(it)
+                }
+            )
             FocusVisibleButton(
                 onClick = {
                     configStore.resetRenderingSettings()
@@ -425,6 +443,7 @@ private fun SettingsScreen(
                     gamma = configStore.loadBrightnessGammaTenths()
                     capture4kFps = configStore.loadCapture4kFps()
                     drmBrightness = configStore.loadDrmBrightnessPercent()
+                    drmKelvin = configStore.loadDrmWhiteKelvin()
                 },
                 modifier = Modifier.padding(top = 24.dp)
             ) {

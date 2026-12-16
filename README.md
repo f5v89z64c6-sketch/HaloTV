@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="app/src/main/res/drawable-xhdpi/tv_banner.png" alt="HaloTV" width="480">
+</p>
+
 # HaloTV
 
 Éclairage d'ambiance pour Android TV : HaloTV analyse l'image affichée par le
@@ -34,14 +38,32 @@ Shelly RGB bulb over the local network in real time. The interface is in French.
 
 ## Installation
 
-Il n'y a pas de version publiée sur un magasin d'applications : l'app se compile
-avec Android Studio (ou Gradle) puis s'installe avec `adb`.
+### Avec l'APK déjà compilé (recommandé)
+
+Télécharger `HaloTV-<version>.apk` depuis la page
+[Releases](https://github.com/f5v89z64c6-sketch/HaloTV/releases/latest), puis
+l'installer sur le téléviseur par l'un de ces moyens :
+
+- **Avec `adb`** depuis un ordinateur (débogage réseau activé sur la TV) :
+  ```bash
+  adb connect <ip-du-televiseur>
+  adb install HaloTV-<version>.apk
+  ```
+- **Sans ordinateur** : copier l'APK sur une clé USB et l'ouvrir avec un
+  gestionnaire de fichiers sur la TV, ou le télécharger directement avec une app
+  comme *Downloader*. Android demande alors d'autoriser l'installation
+  d'applications de sources inconnues pour cette app.
+
+### En compilant soi-même
 
 ```bash
 ./gradlew assembleDebug
 adb connect <ip-du-televiseur>
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+Une version compilée soi-même porte une autre signature que celle des Releases :
+pour passer de l'une à l'autre, il faut d'abord désinstaller l'app.
 
 Facultatif, pour la détection des vidéos 4K (permission de développement à
 accorder une seule fois) :
@@ -56,8 +78,9 @@ désactivé : l'app n'en a plus besoin.
 ## Utilisation
 
 1. Ouvrir HaloTV depuis l'écran d'accueil du téléviseur.
-2. Saisir l'adresse IP de l'ampoule Shelly (visible dans l'app Shelly ou sur
-   l'interface de votre box).
+2. L'app recherche l'ampoule Shelly sur le réseau local et la choisit d'office
+   (bouton « Rechercher l'ampoule » pour relancer). Si elle n'est pas trouvée,
+   saisir son adresse IP (visible dans l'app Shelly ou sur l'interface de la box).
 3. Démarrer la capture et accepter l'autorisation de capture d'écran d'Android
    (cocher « Ne plus afficher » pour que les démarrages suivants soient silencieux).
 4. Ajuster au besoin les **Paramètres de rendu**.

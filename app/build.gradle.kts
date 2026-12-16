@@ -1,6 +1,19 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+// Signature des versions publiées : la clé reste hors du dépôt. Chemin par défaut
+// ~/.config/halotv/keystore.properties (storeFile, storePassword, keyAlias,
+// keyPassword), ou celui de la variable HALOTV_KEYSTORE_PROPERTIES. Sans ce
+// fichier, la version release est simplement produite non signée.
+val releaseKeystoreProperties = file(
+    System.getenv("HALOTV_KEYSTORE_PROPERTIES")
+        ?: "${System.getProperty("user.home")}/.config/halotv/keystore.properties"
+).takeIf { it.isFile }?.let { propertiesFile ->
+    Properties().apply { propertiesFile.inputStream().use(::load) }
 }
 
 android {
@@ -19,8 +32,20 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    signingConfigs {
+        releaseKeystoreProperties?.let { properties ->
+            create("release") {
+                storeFile = file(properties.getProperty("storeFile"))
+                storePassword = properties.getProperty("storePassword")
+                keyAlias = properties.getProperty("keyAlias")
+                keyPassword = properties.getProperty("keyPassword")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             optimization {
                 enable = true
                 packageScope = setOf("androidx.**", "kotlin.**", "kotlinx.**")
@@ -33,6 +58,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    lint {
+        // L'app n'est pas distribuée sur Google Play : l'exigence de targetSdk récent
+        // ne s'applique pas, et targetSdk 28 est volontaire (TV Android 8).
+        disable += "ExpiredTargetSdkVersion"
     }
 }
 

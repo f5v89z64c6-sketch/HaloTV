@@ -10,3 +10,8 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# Kotlin : les façades multi-fichiers (StringsKt, CollectionsKt…) héritent de parties
+# non publiques de leur paquet. Si R8 les renomme et les déplace hors de ce paquet,
+# Android 8 refuse de les charger (IllegalAccessError au démarrage). On garde donc
+# leur nom et leur paquet ; leur contenu reste réduit et optimisé.
+-keep,allowshrinking,allowoptimization class kotlin.**Kt

@@ -546,9 +546,50 @@ class MainActivity : ComponentActivity() {
 
                 var connectionMessage by remember { mutableStateOf("Connexion Shelly non testée") }
                 var isCheckingConnection by remember { mutableStateOf(false) }
+                var isSearching by remember { mutableStateOf(false) }
+                var discoveredBulbs by remember { mutableStateOf<List<DiscoveredShelly>>(emptyList()) }
                 var manualCalibrationIndex by remember { mutableStateOf<Int?>(null) }
                 var calibrationMessage by remember { mutableStateOf("") }
                 val coroutineScope = rememberCoroutineScope()
+
+                fun chooseBulb(bulb: DiscoveredShelly) {
+                    host = bulb.host
+                    configStore.saveHost(bulb.host)
+                    configStore.saveRgbCctComponentId(bulb.info.rgbCctComponentId)
+                    rgbCctComponentId = bulb.info.rgbCctComponentId
+                    discoveredBulbs = emptyList()
+                    connectionMessage = "Ampoule choisie : ${bulb.label} (${bulb.host})"
+                }
+
+                fun searchBulbs() {
+                    isSearching = true
+                    discoveredBulbs = emptyList()
+                    connectionMessage = "Recherche des ampoules Shelly sur le réseau…"
+                    coroutineScope.launch {
+                        try {
+                            val bulbs = ShellyDiscovery.discover(this@MainActivity)
+                            when {
+                                bulbs.isEmpty() -> connectionMessage =
+                                    "Aucune ampoule Shelly couleur trouvée. Vérifie qu’elle est allumée " +
+                                    "et sur le même réseau, ou saisis son adresse IP."
+                                bulbs.size == 1 -> chooseBulb(bulbs.first())
+                                else -> {
+                                    discoveredBulbs = bulbs
+                                    connectionMessage = "${bulbs.size} ampoules trouvées : choisis la tienne."
+                                }
+                            }
+                        } catch (error: Exception) {
+                            connectionMessage = "Recherche impossible : ${error.message ?: "erreur inconnue"}"
+                        } finally {
+                            isSearching = false
+                        }
+                    }
+                }
+
+                // Première ouverture : aucune adresse enregistrée, on cherche l'ampoule.
+                LaunchedEffect(Unit) {
+                    if (host.isBlank() && !capturing) searchBulbs()
+                }
 
                 // À l'ouverture (et à chaque changement d'état), la sélection se place
                 // sur l'action utile : « Arrêter » pendant une capture, sinon « Démarrer ».
@@ -664,7 +705,7 @@ class MainActivity : ComponentActivity() {
                                 label = { Text("Adresse IP de l’ampoule") },
                                 placeholder = { Text("192.168.1.50") },
                                 singleLine = true,
-                                enabled = !capturing && !isCheckingConnection &&
+                                enabled = !capturing && !isCheckingConnection && !isSearching &&
                                     manualCalibrationIndex == null,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
                                 colors = OutlinedTextFieldDefaults.colors(
@@ -674,6 +715,23 @@ class MainActivity : ComponentActivity() {
                                 ),
                                 modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
                             )
+                            FocusVisibleButton(
+                                onClick = { searchBulbs() },
+                                enabled = !capturing && !isCheckingConnection && !isSearching &&
+                                    manualCalibrationIndex == null,
+                                modifier = Modifier.padding(top = 16.dp)
+                            ) {
+                                Text(if (isSearching) "Recherche en cours…" else "Rechercher l’ampoule")
+                            }
+                            discoveredBulbs.forEach { bulb ->
+                                FocusVisibleButton(
+                                    onClick = { chooseBulb(bulb) },
+                                    enabled = !capturing,
+                                    modifier = Modifier.padding(top = 10.dp)
+                                ) {
+                                    Text("${bulb.label} · ${bulb.host}")
+                                }
+                            }
                             FocusVisibleButton(
                                 onClick = {
                                     isCheckingConnection = true
@@ -703,7 +761,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 },
-                                enabled = host.isNotBlank() && !capturing &&
+                                enabled = host.isNotBlank() && !capturing && !isSearching &&
                                     !isCheckingConnection && manualCalibrationIndex == null,
                                 modifier = Modifier.padding(top = 16.dp)
                             ) {

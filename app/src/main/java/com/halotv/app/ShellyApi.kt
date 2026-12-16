@@ -12,7 +12,9 @@ data class ShellyDeviceInfo(
     val generation: Int?,
     val firmwareVersion: String?,
     val authenticationEnabled: Boolean?,
-    val rgbCctComponentId: Int
+    val rgbCctComponentId: Int,
+    /** Nom donné à l'appareil dans l'app Shelly, s'il y en a un. */
+    val name: String? = null
 )
 
 object ShellyApi {
@@ -92,7 +94,9 @@ object ShellyApi {
             authenticationEnabled = deviceInfo.optBoolean("auth_en").takeIf {
                 deviceInfo.has("auth_en")
             },
-            rgbCctComponentId = componentId
+            rgbCctComponentId = componentId,
+            name = if (deviceInfo.isNull("name")) null
+            else deviceInfo.optString("name").takeIf(String::isNotBlank)
         )
     }
 

@@ -592,8 +592,9 @@ class MainActivity : ComponentActivity() {
                 }
 
                 // À l'ouverture (et à chaque changement d'état), la sélection se place
-                // sur l'action utile : « Arrêter » pendant une capture, sinon « Démarrer ».
-                LaunchedEffect(capturing, showSettings, manualCalibrationIndex) {
+                // sur l'action utile : « Arrêter » pendant une capture, sinon « Démarrer »
+                // (aussi dès qu'une ampoule vient d'être trouvée ou choisie).
+                LaunchedEffect(capturing, showSettings, manualCalibrationIndex, rgbCctComponentId >= 0) {
                     if (!showSettings && manualCalibrationIndex == null) {
                         runCatching {
                             if (capturing) stopFocus.requestFocus() else startFocus.requestFocus()

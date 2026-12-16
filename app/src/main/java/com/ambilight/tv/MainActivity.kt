@@ -315,6 +315,7 @@ private fun SettingsScreen(
     var maxBrightness by remember { mutableStateOf(configStore.loadCaptureMaxBrightnessPercent()) }
     var saturationGain by remember { mutableStateOf(configStore.loadSaturationGainTenths()) }
     var brightWeight by remember { mutableStateOf(configStore.loadBrightPixelWeightPower()) }
+    var topPriority by remember { mutableStateOf(configStore.loadTopEdgePriority()) }
     var gamma by remember { mutableStateOf(configStore.loadBrightnessGammaTenths()) }
     var capture4kFps by remember { mutableStateOf(configStore.loadCapture4kFps()) }
     var drmBrightness by remember { mutableStateOf(configStore.loadDrmBrightnessPercent()) }
@@ -370,15 +371,27 @@ private fun SettingsScreen(
                 }
             )
             SettingSlider(
-                title = "Priorité aux zones claires",
+                title = "Priorité aux couleurs vives",
                 valueText = if (brightWeight == 0) "aucune" else "niveau $brightWeight",
-                description = "Pour la teinte, poids donné aux parties lumineuses de l’image. Aucune = moyenne simple ; 2 = réglage d’origine ; 4 = les zones claires dominent.",
+                description = "Pour la teinte, poids donné aux couleurs intenses et saturées (le blanc et le gris comptent moins). Aucune = moyenne simple ; 2 = réglage d’origine ; 4 = les couleurs vives dominent.",
                 value = brightWeight,
                 range = ShellyConfigStore.BRIGHT_PIXEL_WEIGHT_POWER_RANGE,
                 stepSize = 1,
                 onValueChange = {
                     brightWeight = it
                     configStore.saveBrightPixelWeightPower(it)
+                }
+            )
+            SettingSlider(
+                title = "Priorité au haut de l’écran",
+                valueText = if (topPriority == 0) "aucune" else "niveau $topPriority",
+                description = "Dégradé vertical : les lumières en haut de l’image comptent davantage que celles du centre. Aucune = toute la moitié haute pèse pareil ; 4 = le centre ne compte presque plus.",
+                value = topPriority,
+                range = ShellyConfigStore.TOP_EDGE_PRIORITY_RANGE,
+                stepSize = 1,
+                onValueChange = {
+                    topPriority = it
+                    configStore.saveTopEdgePriority(it)
                 }
             )
             SettingSlider(
@@ -440,6 +453,7 @@ private fun SettingsScreen(
                     maxBrightness = configStore.loadCaptureMaxBrightnessPercent()
                     saturationGain = configStore.loadSaturationGainTenths()
                     brightWeight = configStore.loadBrightPixelWeightPower()
+                    topPriority = configStore.loadTopEdgePriority()
                     gamma = configStore.loadBrightnessGammaTenths()
                     capture4kFps = configStore.loadCapture4kFps()
                     drmBrightness = configStore.loadDrmBrightnessPercent()

@@ -344,11 +344,13 @@ class ScreenCaptureService : Service() {
         val upperContentHalfBottom = contentTop + (contentBottom - contentTop) / 2
 
         // Calculs en lumière linéaire (et non sur les valeurs sRGB), puis ré-encodage sRGB.
-        // - teinte : moyenne pondérée par la luminance de chaque pixel (puissance
-        //   réglable dans les paramètres, 0 = moyenne simple), pour privilégier les
-        //   zones lumineuses ;
-        // - luminosité : moyenne simple de toute la zone (rendu global de la scène).
+        // - teinte : moyenne pondérée par l'intensité et la saturation de chaque pixel
+        //   (puissance réglable, 0 = moyenne simple), pour privilégier les couleurs vives ;
+        // - luminosité : moyenne de la zone (rendu global de la scène).
+        // Les deux suivent un dégradé vertical réglable : poids 1 en haut de l'image,
+        // décroissant jusqu'au milieu de l'écran (bas de la zone analysée).
         val weightPower = settings.loadBrightPixelWeightPower()
+        val middleRowWeight = 1f - TOP_EDGE_PRIORITY_STEP * settings.loadTopEdgePriority()
         fun analyzeZone(top: Int, bottom: Int): ZoneColor {
             var redTotal = 0f
             var greenTotal = 0f
@@ -357,34 +359,45 @@ class ScreenCaptureService : Service() {
             var weightedGreen = 0f
             var weightedBlue = 0f
             var weightTotal = 0f
-            var count = 0
+            var rowWeightTotal = 0f
             val startY = top.coerceIn(contentTop, contentBottom)
             val endY = bottom.coerceIn(contentTop, contentBottom)
+            val lastRow = (endY - 1 - startY).coerceAtLeast(1)
             for (y in startY until endY) {
                 val rowOffset = y * rowStride
+                val rowWeight = 1f - (1f - middleRowWeight) * (y - startY) / lastRow
                 for (x in 0 until width) {
                     val offset = rowOffset + x * pixelStride
                     val red = SRGB_TO_LINEAR[channel(offset)]
                     val green = SRGB_TO_LINEAR[channel(offset + 1)]
                     val blue = SRGB_TO_LINEAR[channel(offset + 2)]
-                    redTotal += red
-                    greenTotal += green
-                    blueTotal += blue
-                    val luminance = 0.2126f * red + 0.7152f * green + 0.0722f * blue
-                    var weight = 1f
-                    repeat(weightPower) { weight *= luminance }
+                    redTotal += red * rowWeight
+                    greenTotal += green * rowWeight
+                    blueTotal += blue * rowWeight
+                    // Poids = intensité (canal le plus fort) ^ puissance × saturation.
+                    // Pas la luminance : elle écrase le bleu (7 % du poids d'un blanc),
+                    // si bien qu'1 % de texte blanc l'emportait sur un écran bleu à 99 %.
+                    // La saturation fait aussi primer les couleurs franches sur les gris.
+                    var weight = rowWeight
+                    if (weightPower > 0) {
+                        val maximum = maxOf(red, green, blue)
+                        val minimum = minOf(red, green, blue)
+                        repeat(weightPower) { weight *= maximum }
+                        val saturation = if (maximum > 0f) (maximum - minimum) / maximum else 0f
+                        weight *= NEUTRAL_PIXEL_WEIGHT + (1f - NEUTRAL_PIXEL_WEIGHT) * saturation
+                    }
                     weightedRed += red * weight
                     weightedGreen += green * weight
                     weightedBlue += blue * weight
                     weightTotal += weight
-                    count++
+                    rowWeightTotal += rowWeight
                 }
             }
-            if (count == 0) return ZoneColor(Rgb(0, 0, 0), Rgb(0, 0, 0))
+            if (rowWeightTotal <= 0f) return ZoneColor(Rgb(0, 0, 0), Rgb(0, 0, 0))
             val average = Rgb(
-                linearToSrgb(redTotal / count),
-                linearToSrgb(greenTotal / count),
-                linearToSrgb(blueTotal / count)
+                linearToSrgb(redTotal / rowWeightTotal),
+                linearToSrgb(greenTotal / rowWeightTotal),
+                linearToSrgb(blueTotal / rowWeightTotal)
             )
             val hueColor = if (weightTotal > 0f) {
                 Rgb(
@@ -417,11 +430,16 @@ class ScreenCaptureService : Service() {
 
         // Plus de lissage côté application : la transition de l'ampoule, calée sur
         // l'intervalle entre commandes, assure seule la douceur des changements.
-        val blackScreenDetected = isEntireContentBlack()
+        // Image quasi noire (moyenne ≤ BLACK_AVERAGE_MAX) : éteinte aussi, sinon les
+        // quelques points restants (logo, sous-titre) imposaient leur couleur et
+        // l'ampoule clignotait de teintes vives sur un écran noir.
+        val analyzedZone = if (isEntireContentBlack()) null else analyzeZone(contentTop, upperContentHalfBottom)
+        val blackScreenDetected = analyzedZone == null ||
+            maxOf(analyzedZone.average.red, analyzedZone.average.green, analyzedZone.average.blue) <= BLACK_AVERAGE_MAX
         val zone = if (blackScreenDetected) {
             ZoneColor(Rgb(0, 0, 0), Rgb(0, 0, 0))
         } else {
-            analyzeZone(contentTop, upperContentHalfBottom)
+            analyzedZone!!
         }
         val topColor = zone.hueColor
         val average = zone.average
@@ -570,6 +588,12 @@ class ScreenCaptureService : Service() {
         private const val BLACK_SCREEN_SAMPLE_COUNT =
             BLACK_SCREEN_SAMPLE_COLUMNS * BLACK_SCREEN_SAMPLE_ROWS
         private const val BLACK_SCREEN_MIN_BLACK_SAMPLES = 560
+        /** Moyenne (sRGB 0..255, canal le plus fort) en dessous de laquelle l'image compte comme noire. */
+        private const val BLACK_AVERAGE_MAX = 4
+        /** Poids d'un pixel gris ou blanc relativement à une couleur pleinement saturée. */
+        private const val NEUTRAL_PIXEL_WEIGHT = 0.25f
+        /** Baisse du poids des lignes du milieu de l'écran par niveau de « priorité au haut ». */
+        private const val TOP_EDGE_PRIORITY_STEP = 0.2f
         private const val CAPTURE_WIDTH = 160
         /** Largeur à partir de laquelle une vidéo est considérée comme 4K. */
         private const val VIDEO_4K_MIN_WIDTH = 2560

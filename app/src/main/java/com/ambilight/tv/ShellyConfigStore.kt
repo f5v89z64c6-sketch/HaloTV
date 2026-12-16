@@ -42,6 +42,20 @@ class ShellyConfigStore(context: Context) {
             .apply()
     }
 
+    /**
+     * Priorité au haut de l'écran (0 = aucune) : dégradé vertical sur la zone analysée,
+     * poids 1 en haut de l'image, 1 - 0,2 × niveau au milieu.
+     */
+    fun loadTopEdgePriority(): Int =
+        preferences.getInt(KEY_TOP_EDGE_PRIORITY, DEFAULT_TOP_EDGE_PRIORITY)
+            .coerceIn(TOP_EDGE_PRIORITY_RANGE)
+
+    fun saveTopEdgePriority(value: Int) {
+        preferences.edit()
+            .putInt(KEY_TOP_EDGE_PRIORITY, value.coerceIn(TOP_EDGE_PRIORITY_RANGE))
+            .apply()
+    }
+
     /** Gamma appliqué à la luminosité, en dixièmes (22 = 2,2). */
     fun loadBrightnessGammaTenths(): Int =
         preferences.getInt(KEY_BRIGHTNESS_GAMMA_TENTHS, DEFAULT_BRIGHTNESS_GAMMA_TENTHS)
@@ -120,6 +134,7 @@ class ShellyConfigStore(context: Context) {
             .remove(KEY_CAPTURE_MAX_BRIGHTNESS_PERCENT)
             .remove(KEY_SATURATION_GAIN_TENTHS)
             .remove(KEY_BRIGHT_PIXEL_WEIGHT_POWER)
+            .remove(KEY_TOP_EDGE_PRIORITY)
             .remove(KEY_BRIGHTNESS_GAMMA_TENTHS)
             .remove(KEY_CAPTURE_4K_FPS)
             .remove(KEY_DRM_BRIGHTNESS)
@@ -175,6 +190,9 @@ class ShellyConfigStore(context: Context) {
         val SATURATION_GAIN_TENTHS_RANGE = 5..20
         const val DEFAULT_BRIGHT_PIXEL_WEIGHT_POWER = 2
         val BRIGHT_PIXEL_WEIGHT_POWER_RANGE = 0..4
+        const val DEFAULT_TOP_EDGE_PRIORITY = 2
+        val TOP_EDGE_PRIORITY_RANGE = 0..4
+        private const val KEY_TOP_EDGE_PRIORITY = "top_edge_priority"
         const val DEFAULT_BRIGHTNESS_GAMMA_TENTHS = 22
         val BRIGHTNESS_GAMMA_TENTHS_RANGE = 10..30
         private const val KEY_SATURATION_GAIN_TENTHS = "saturation_gain_tenths"

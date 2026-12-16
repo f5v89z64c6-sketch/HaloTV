@@ -29,6 +29,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.focus.FocusRequester
@@ -58,6 +59,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.halotv.app.ui.theme.HaloAmber
@@ -551,6 +553,21 @@ class MainActivity : ComponentActivity() {
                 var manualCalibrationIndex by remember { mutableStateOf<Int?>(null) }
                 var calibrationMessage by remember { mutableStateOf("") }
                 val coroutineScope = rememberCoroutineScope()
+                var editingHost by remember { mutableStateOf(false) }
+                var hostFieldWasFocused by remember { mutableStateOf(false) }
+                val hostFieldFocus = remember { FocusRequester() }
+                val hostButtonFocus = remember { FocusRequester() }
+                // Entrée en saisie : focus sur le champ (le clavier s'ouvre). Sortie :
+                // retour sur le bouton d'adresse.
+                LaunchedEffect(editingHost) {
+                    if (editingHost) {
+                        hostFieldWasFocused = false
+                        runCatching { hostFieldFocus.requestFocus() }
+                    } else if (hostFieldWasFocused) {
+                        hostFieldWasFocused = false
+                        runCatching { hostButtonFocus.requestFocus() }
+                    }
+                }
 
                 fun chooseBulb(bulb: DiscoveredShelly) {
                     host = bulb.host
@@ -695,27 +712,65 @@ class MainActivity : ComponentActivity() {
                             title = "Ampoule Shelly",
                             modifier = Modifier.padding(top = 40.dp)
                         ) {
-                            OutlinedTextField(
-                                value = host,
-                                onValueChange = {
-                                    host = it
-                                    configStore.saveHost(it)
-                                    rgbCctComponentId = configStore.loadRgbCctComponentId()
-                                    connectionMessage = "Adresse modifiée; teste la connexion"
-                                },
-                                label = { Text("Adresse IP de l’ampoule") },
-                                placeholder = { Text("192.168.1.50") },
-                                singleLine = true,
-                                enabled = !capturing && !isCheckingConnection && !isSearching &&
-                                    manualCalibrationIndex == null,
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = HaloCyan,
-                                    unfocusedBorderColor = NightOutline,
-                                    focusedLabelColor = HaloCyan
-                                ),
-                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp)
-                            )
+                            // Télécommande : un champ de saisie sélectionné ouvre aussitôt le
+                            // clavier, qui capte ensuite les flèches. L'adresse s'affiche donc
+                            // comme un bouton ; OK passe en saisie, « OK » du clavier en sort.
+                            val hostEditable = !capturing && !isCheckingConnection && !isSearching &&
+                                manualCalibrationIndex == null
+                            if (editingHost) {
+                                OutlinedTextField(
+                                    value = host,
+                                    onValueChange = {
+                                        host = it
+                                        configStore.saveHost(it)
+                                        rgbCctComponentId = configStore.loadRgbCctComponentId()
+                                        connectionMessage = "Adresse modifiée; teste la connexion"
+                                    },
+                                    label = { Text("Adresse IP de l’ampoule") },
+                                    placeholder = { Text("192.168.1.50") },
+                                    singleLine = true,
+                                    enabled = hostEditable,
+                                    keyboardOptions = KeyboardOptions(
+                                        keyboardType = KeyboardType.Uri,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(onDone = { editingHost = false }),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedBorderColor = HaloCyan,
+                                        unfocusedBorderColor = NightOutline,
+                                        focusedLabelColor = HaloCyan
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 16.dp)
+                                        .focusRequester(hostFieldFocus)
+                                        // Clavier fermé avec Retour : haut/bas quittent la saisie
+                                        // (le champ les garderait sinon pour son curseur).
+                                        .onPreviewKeyEvent { event ->
+                                            val leave = event.type == KeyEventType.KeyDown &&
+                                                (event.key == Key.DirectionDown || event.key == Key.DirectionUp)
+                                            if (leave) editingHost = false
+                                            leave
+                                        }
+                                        .onFocusChanged { state ->
+                                            if (state.isFocused) hostFieldWasFocused = true
+                                            else if (hostFieldWasFocused) editingHost = false
+                                        }
+                                )
+                            } else {
+                                FocusVisibleButton(
+                                    onClick = { editingHost = true },
+                                    enabled = hostEditable,
+                                    modifier = Modifier
+                                        .padding(top = 16.dp)
+                                        .focusRequester(hostButtonFocus)
+                                ) {
+                                    Text(
+                                        if (host.isBlank()) "Saisir l’adresse IP de l’ampoule"
+                                        else "Adresse IP : $host"
+                                    )
+                                }
+                            }
                             FocusVisibleButton(
                                 onClick = { searchBulbs() },
                                 enabled = !capturing && !isCheckingConnection && !isSearching &&

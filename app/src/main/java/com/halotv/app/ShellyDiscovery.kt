@@ -15,8 +15,8 @@ import kotlin.coroutines.resume
 
 /** Ampoule trouvée sur le réseau local, déjà vérifiée par l'API Shelly. */
 data class DiscoveredShelly(val host: String, val info: ShellyDeviceInfo) {
-    /** Libellé lisible : nom donné dans l'app Shelly, sinon modèle ou identifiant. */
-    val label: String get() = info.name ?: info.model ?: info.id
+    /** Libellé : nom donné dans l'app Shelly, sinon identifiant (ex. shellycolorblbg3-70af09f0bee4). */
+    val label: String get() = info.name ?: info.id
 }
 
 /**

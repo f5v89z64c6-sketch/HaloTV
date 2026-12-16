@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import org.junit.Assert.assertEquals
 import org.junit.Test

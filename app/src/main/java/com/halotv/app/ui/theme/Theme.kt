@@ -1,4 +1,4 @@
-package com.ambilight.tv.ui.theme
+package com.halotv.app.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -20,7 +20,7 @@ private val NightColorScheme = darkColorScheme(
 
 /** Thème unique, toujours sombre (une TV se regarde dans le noir). */
 @Composable
-fun TVAmbilightTheme(content: @Composable () -> Unit) {
+fun HaloTVTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = NightColorScheme,
         typography = Typography,

@@ -58,8 +58,8 @@ func draw(_ text: String, _ f: CTFont, _ color: CGColor, kern: CGFloat, x: CGFlo
     let line = CTLineCreateWithAttributedString(attr)
     ctx.textPosition = CGPoint(x: x, y: y); CTLineDraw(line, ctx)
 }
-draw("TV", font(64, weight: 300), c(0xE8ECF4), kern: 6, x: 290, y: 190)
-draw("Ambilight", font(46, weight: 300), c(0xE8ECF4), kern: 3, x: 292, y: 130)
+draw("Halo", font(72, weight: 300), c(0xE8ECF4), kern: 4, x: 288, y: 170)
+draw("TV", font(40, weight: 500), c(0xE8ECF4), kern: 10, x: 292, y: 124)
 // Ligne de halo sous le titre
 ctx.saveGState()
 ctx.addPath(CGPath(roundedRect: CGRect(x: 294, y: 108, width: 220, height: 3), cornerWidth: 1.5, cornerHeight: 1.5, transform: nil))

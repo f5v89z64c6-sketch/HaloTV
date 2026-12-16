@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.app.Notification
 import android.app.NotificationChannel
@@ -89,7 +89,7 @@ class ScreenCaptureService : Service() {
                 .toInt()
                 .coerceAtLeast(1)
 
-            workerThread = HandlerThread("AmbilightCapture").apply { start() }
+            workerThread = HandlerThread("HaloTVCapture").apply { start() }
             val handler = Handler(workerThread!!.looper)
             imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
             // Pas d'écoute à chaque image : on lit la plus récente à la cadence de
@@ -138,7 +138,7 @@ class ScreenCaptureService : Service() {
             return
         }
         videoDetection = java.util.concurrent.Executors.newSingleThreadScheduledExecutor { r ->
-            Thread(r, "AmbilightVideoDetect").apply {
+            Thread(r, "HaloTVVideoDetect").apply {
                 isDaemon = true
                 priority = Thread.MIN_PRIORITY
             }
@@ -180,7 +180,7 @@ class ScreenCaptureService : Service() {
     private fun createDisplay() {
         val reader = imageReader ?: return
         virtualDisplay = projection?.createVirtualDisplay(
-            "TVAmbilightCapture",
+            "HaloTVCapture",
             displayWidth,
             displayHeight,
             displayDensity,
@@ -488,15 +488,15 @@ class ScreenCaptureService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Capture d'écran Ambilight",
+                "Capture d'écran HaloTV",
                 NotificationManager.IMPORTANCE_LOW
-            ).apply { description = "Capture d'écran active pour le test Ambilight" }
+            ).apply { description = "Capture d'écran active de HaloTV" }
             (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
         }
         @Suppress("DEPRECATION")
         return Notification.Builder(this)
             .setSmallIcon(android.R.drawable.ic_menu_view)
-            .setContentTitle("Capture Ambilight active")
+            .setContentTitle("Capture HaloTV active")
             .setContentText("Analyse des couleurs de l'écran")
             .setOngoing(true)
             .setWhen(System.currentTimeMillis())
@@ -520,7 +520,7 @@ class ScreenCaptureService : Service() {
             }
             Log.i(TAG, "Arrêt automatique : $reason")
             (getSystemService(POWER_SERVICE) as PowerManager)
-                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "TVAmbilight:restore")
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "HaloTV:restore")
                 .acquire(RESTORE_WAKE_LOCK_MS)
             stopCapture(fastRestore = true)
             stopSelf()
@@ -578,8 +578,8 @@ class ScreenCaptureService : Service() {
     companion object {
         const val EXTRA_RESULT_CODE = "projection_result_code"
         const val EXTRA_RESULT_DATA = "projection_result_data"
-        const val TAG = "AmbilightCapture"
-        private const val CHANNEL_ID = "ambilight_capture"
+        const val TAG = "HaloTVCapture"
+        private const val CHANNEL_ID = "halotv_capture"
         private const val NOTIFICATION_ID = 2601
         private const val BLACK_CHANNEL_THRESHOLD = 22
         private const val BLACK_ROW_PERCENT = 98

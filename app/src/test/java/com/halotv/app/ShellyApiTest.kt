@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import java.io.IOException
 import org.junit.Assert.assertEquals

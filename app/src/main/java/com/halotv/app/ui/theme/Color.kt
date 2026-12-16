@@ -1,4 +1,4 @@
-package com.ambilight.tv.ui.theme
+package com.halotv.app.ui.theme
 
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color

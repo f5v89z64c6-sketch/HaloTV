@@ -4,13 +4,13 @@ plugins {
 }
 
 android {
-    namespace = "com.ambilight.tv"
+    namespace = "com.halotv.app"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        applicationId = "com.ambilight.tv"
+        applicationId = "com.halotv.app"
         minSdk = 26
         targetSdk = 28
         versionCode = 1

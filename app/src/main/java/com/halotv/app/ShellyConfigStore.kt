@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.content.Context
 

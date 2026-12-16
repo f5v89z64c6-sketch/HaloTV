@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -104,7 +104,7 @@ internal class ShellyRpcWebSocket(address: String) : AutoCloseable {
         pending[requestId] = responseFuture
         val request = JSONObject()
             .put("id", requestId)
-            .put("src", "tvambilight")
+            .put("src", "halotv")
             .put("method", method)
             .put("params", params)
         try {

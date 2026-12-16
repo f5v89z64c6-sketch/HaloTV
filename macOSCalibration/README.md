@@ -15,7 +15,7 @@ Application macOS indépendante de l’application Android, à ouvrir dans Xcode
    Avec la recopie d’écran, les réglages proviennent de l’app iPhone. La capture
    inclut l’interface de cette app; placer la zone `MUR` uniquement sur son aperçu
    vidéo.
-4. Connecter l’ampoule (adresse par défaut `192.168.1.33`). Les identifiants sont
+4. Saisir l’adresse IP de l’ampoule puis la connecter. Les identifiants sont
    facultatifs et restent en mémoire uniquement pendant l’exécution.
 5. En mode caméra, placer `MUR` sur une surface mate éclairée indirectement par
    l’ampoule, sans cadrer directement la lampe. En mode recopie, placer la pastille

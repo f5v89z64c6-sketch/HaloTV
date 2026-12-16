@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.app.Activity
 import android.content.Context
@@ -60,18 +60,18 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.ambilight.tv.ui.theme.HaloAmber
-import com.ambilight.tv.ui.theme.HaloBrush
-import com.ambilight.tv.ui.theme.HaloCyan
-import com.ambilight.tv.ui.theme.HaloViolet
-import com.ambilight.tv.ui.theme.NightBackground
-import com.ambilight.tv.ui.theme.NightCard
-import com.ambilight.tv.ui.theme.NightCardFocused
-import com.ambilight.tv.ui.theme.NightOutline
-import com.ambilight.tv.ui.theme.NightText
-import com.ambilight.tv.ui.theme.NightTextDisabled
-import com.ambilight.tv.ui.theme.NightTextSecondary
-import com.ambilight.tv.ui.theme.TVAmbilightTheme
+import com.halotv.app.ui.theme.HaloAmber
+import com.halotv.app.ui.theme.HaloBrush
+import com.halotv.app.ui.theme.HaloCyan
+import com.halotv.app.ui.theme.HaloViolet
+import com.halotv.app.ui.theme.NightBackground
+import com.halotv.app.ui.theme.NightCard
+import com.halotv.app.ui.theme.NightCardFocused
+import com.halotv.app.ui.theme.NightOutline
+import com.halotv.app.ui.theme.NightText
+import com.halotv.app.ui.theme.NightTextDisabled
+import com.halotv.app.ui.theme.NightTextSecondary
+import com.halotv.app.ui.theme.HaloTVTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -534,7 +534,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            TVAmbilightTheme {
+            HaloTVTheme {
                 var host by remember { mutableStateOf(configStore.loadHost()) }
                 var rgbCctComponentId by remember {
                     mutableStateOf(configStore.loadRgbCctComponentId())
@@ -600,7 +600,7 @@ class MainActivity : ComponentActivity() {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Text(
-                            text = "TV Ambilight",
+                            text = "HaloTV",
                             style = MaterialTheme.typography.displaySmall
                         )
                         HaloLine(modifier = Modifier.padding(top = 12.dp))

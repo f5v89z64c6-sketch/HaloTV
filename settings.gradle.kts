@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "TV Ambilight"
+rootProject.name = "HaloTV"
 include(":app")

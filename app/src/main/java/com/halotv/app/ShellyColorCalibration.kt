@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import kotlin.math.pow
 import kotlin.math.roundToInt

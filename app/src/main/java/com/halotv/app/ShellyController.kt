@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.content.Context
 import android.os.SystemClock
@@ -20,7 +20,7 @@ import kotlin.math.roundToInt
  * Repli : WebSocket avec attente de réponse, si l'UDP n'est pas activé.
  */
 object ShellyController {
-    private const val TAG = "AmbilightShelly"
+    private const val TAG = "HaloTVShelly"
 
     // --- WebSocket (repli) ---
     /** Intervalle entre deux commandes en WebSocket (100 ms = 10 commandes/s). */

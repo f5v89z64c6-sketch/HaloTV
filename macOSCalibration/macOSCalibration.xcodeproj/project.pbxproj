@@ -172,7 +172,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ambilight.tv.ColorCalibration;
+				PRODUCT_BUNDLE_IDENTIFIER = com.halotv.app.ColorCalibration;
 				PRODUCT_NAME = "Shelly Color Calibration";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;
@@ -188,7 +188,7 @@
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = Info.plist;
 				MACOSX_DEPLOYMENT_TARGET = 13.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.ambilight.tv.ColorCalibration;
+				PRODUCT_BUNDLE_IDENTIFIER = com.halotv.app.ColorCalibration;
 				PRODUCT_NAME = "Shelly Color Calibration";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_VERSION = 5.0;

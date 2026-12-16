@@ -1,4 +1,4 @@
-package com.ambilight.tv.ui.theme
+package com.halotv.app.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
@@ -6,7 +6,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
-import com.ambilight.tv.R
+import com.halotv.app.R
 
 /**
  * Montserrat en fichiers statiques par graisse (licence OFL : voir

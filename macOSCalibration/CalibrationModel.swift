@@ -34,7 +34,7 @@ struct CalibrationMeasurement: Identifiable {
 
 @MainActor
 final class CalibrationModel: ObservableObject {
-    @Published var address = "192.168.1.33"
+    @Published var address = ""
     @Published var username = ""
     @Published var password = ""
     @Published var selectedHue: TestHue = .red

@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.content.Context
 import android.content.pm.PackageManager
@@ -16,7 +16,7 @@ import android.util.Log
  *   toutes les 3 s faisait elle-même sauter des images.
  *
  * Nécessite la permission android.permission.DUMP, accordée une fois par adb :
- *     adb shell pm grant com.ambilight.tv android.permission.DUMP
+ *     adb shell pm grant com.halotv.app android.permission.DUMP
  */
 /** Vidéo en lecture : largeur de l'image (0 si inconnue) et protection DRM. */
 internal data class VideoInfo(val width: Int, val protected: Boolean)
@@ -110,7 +110,7 @@ internal class VideoFormatDetector {
     }
 
     companion object {
-        private const val TAG = "AmbilightVideo"
+        private const val TAG = "HaloTVVideo"
         private val LAYER_HEADER = Regex("""^\+ Layer 0x[0-9a-f]+ \((.*)\)""")
         private val ACTIVE_BUFFER = Regex("""activeBuffer=\[(\d+)x(\d+)""")
 

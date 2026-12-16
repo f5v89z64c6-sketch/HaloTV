@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 internal data class ShellyCalibrationSample(
     val number: Int,

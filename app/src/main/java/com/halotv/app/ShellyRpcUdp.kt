@@ -1,4 +1,4 @@
-package com.ambilight.tv
+package com.halotv.app
 
 import android.os.SystemClock
 import android.util.Log
@@ -38,7 +38,7 @@ internal class ShellyRpcUdp(
         val requestId = requestIds.incrementAndGet()
         val payload = JSONObject()
             .put("id", requestId)
-            .put("src", "tvambilight")
+            .put("src", "halotv")
             .put("method", method)
             .put("params", params)
             .toString()
@@ -97,7 +97,7 @@ internal class ShellyRpcUdp(
     }
 
     private companion object {
-        const val TAG = "AmbilightShelly"
+        const val TAG = "HaloTVShelly"
         const val RECEIVE_POLL_MS = 200
         const val RECEIVE_BUFFER_BYTES = 2_048
     }

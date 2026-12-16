@@ -12,7 +12,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Lecture de la taille de la vidéo affichée (détection 4K). Permission de
          développement : à accorder une fois avec
-         adb shell pm grant com.ambilight.tv android.permission.DUMP -->
+         adb shell pm grant com.halotv.app android.permission.DUMP -->
     <uses-permission
         android:name="android.permission.DUMP"
         tools:ignore="ProtectedPermissions" />
@@ -27,12 +27,12 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@style/Theme.TVAmbilight">
+        android:theme="@style/Theme.HaloTV">
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:theme="@style/Theme.TVAmbilight"
+            android:theme="@style/Theme.HaloTV"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

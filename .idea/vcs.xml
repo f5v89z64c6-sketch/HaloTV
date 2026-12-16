@@ -1,24 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="VcsDirectoryMappings">
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/examples/common/QRCode/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/boringssl/repo/src" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/editline/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/googletest" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/jsoncpp/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/libtrustymatter/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/lwip/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/mbedtls/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/miniaudio/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/nanopb/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/nlassert/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/nlio/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/openthread/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/openthread/repo/third_party/mbedtls/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/openthread/repo/third_party/mbedtls/repo/framework" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/perfetto/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/pigweed/repo" vcs="Git" />
-    <mapping directory="$PROJECT_DIR$/third_party/connectedhomeip/third_party/uriparser/repo" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$" vcs="Git" />
   </component>
 </project>
